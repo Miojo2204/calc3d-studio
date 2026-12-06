@@ -7,9 +7,9 @@ const AUTH_SESSION_KEY = 'calc3d_auth_session_v1';
 const LOCAL_USERS_KEY = 'calc3d_local_users_v1';
 const GH_SYNC_KEY = 'calc3d_gh_sync_v1';
 const DEFAULT_GH_CONFIG = {
-  repo: 'Miojo2204/calc3d-studio',
+  repo: 'Miojo2204/calc3d-dados-privados',
   branch: 'main',
-  path: 'data/params.json',
+  path: 'data/accounts/miojo2204.json',
   token: '',
   autoPush: true
 };

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'calc3d-pwa-v5';
+const CACHE_NAME = 'calc3d-pwa-v6';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

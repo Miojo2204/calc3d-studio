@@ -555,22 +555,22 @@
 
       <div class="form-grid">
         <div class="field">
-          <label>Repositório (usuario/repo)</label>
-          <input type="text" id="gh-repo" value="Miojo2204/calc3d-studio" />
+          <label>Repositório Privado (usuario/repo)</label>
+          <input type="text" id="gh-repo" value="Miojo2204/calc3d-dados-privados" />
         </div>
         <div class="field">
           <label>Branch</label>
           <input type="text" id="gh-branch" value="main" />
         </div>
         <div class="field" style="grid-column:span 2;">
-          <label>Caminho do arquivo JSON no repositório</label>
-          <input type="text" id="gh-path" value="data/params.json" placeholder="data/params.json ou data/accounts/seu-usuario.json" />
+          <label>Arquivo privado da conta</label>
+          <input type="text" id="gh-path" value="data/accounts/miojo2204.json" placeholder="data/accounts/miojo2204.json" />
         </div>
         <div class="field" style="grid-column:span 2;">
-          <label>GitHub Token (PAT — opcional, necessário apenas para salvar no repositório)</label>
+          <label>Chave de Acesso Privada (GitHub Token — somente para seu repositório privado)</label>
           <input type="password" id="gh-token" placeholder="github_pat_... (salvo só no seu navegador)" />
           <div class="help-text">
-            Crie um Fine-grained Token em <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" style="color:var(--primary);">github.com/settings/personal-access-tokens/new</a> com permissão <strong>Contents: Read and write</strong> neste repositório.
+            Crie em <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" style="color:var(--primary);">github.com/settings/personal-access-tokens/new</a> → selecione apenas <strong>calc3d-dados-privados</strong> → permissão <strong>Contents: Read and write</strong>.
           </div>
         </div>
       </div>
