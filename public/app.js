@@ -1477,19 +1477,47 @@ async function init() {
       document.getElementById(id).addEventListener('change', recalculate);
     });
 
-  // Sincronização bidirecional Slider <-> Input de Lucro Desejado
+  // Sincronização bidirecional Slider <-> Input <-> Chips de Lucro Desejado
   const profitNum = document.getElementById('profit-percent');
   const profitSlider = document.getElementById('profit-slider');
   const profitBadge = document.getElementById('profit-slider-badge');
+  const syncProfitChips = (val) => {
+    document.querySelectorAll('#profit-quick-chips .chip').forEach(ch => {
+      ch.classList.toggle('active', Number(ch.dataset.profit) === Number(val));
+    });
+  };
   profitSlider.addEventListener('input', () => {
     profitNum.value = profitSlider.value;
     profitBadge.textContent = profitSlider.value + '%';
+    syncProfitChips(profitSlider.value);
     recalculate();
   });
   profitNum.addEventListener('input', () => {
     const val = Math.max(0, +profitNum.value || 0);
     profitSlider.value = Math.min(+profitSlider.max, val);
     profitBadge.textContent = val + '%';
+    syncProfitChips(val);
+    recalculate();
+  });
+  document.querySelectorAll('#profit-quick-chips .chip').forEach(ch => {
+    ch.addEventListener('click', () => {
+      const val = Number(ch.dataset.profit);
+      profitNum.value = val;
+      profitSlider.value = Math.min(+profitSlider.max, val);
+      profitBadge.textContent = val + '%';
+      syncProfitChips(val);
+      recalculate();
+    });
+  });
+
+  // Stepper visual de quantidade (- / +)
+  const qtyInput = document.getElementById('proj-qty');
+  document.getElementById('btn-qty-minus')?.addEventListener('click', () => {
+    qtyInput.value = Math.max(1, (parseInt(qtyInput.value, 10) || 1) - 1);
+    recalculate();
+  });
+  document.getElementById('btn-qty-plus')?.addEventListener('click', () => {
+    qtyInput.value = (parseInt(qtyInput.value, 10) || 1) + 1;
     recalculate();
   });
 

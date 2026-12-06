@@ -7,51 +7,53 @@
   <title>Calc3D Studio App — Precificação &amp; Parâmetros 3D</title>
   <style>
 /* ============================================================================
-   CALC3D STUDIO — ATELIER INDUSTRIAL DESIGN SYSTEM
-   Aplicando frontend-design + app-layout-diagramming (Dark/Light, Mobile-first)
+   CALC3D STUDIO — MINIMALIST TACTILE STUDIO DESIGN SYSTEM
+   Visual limpo, respirável, intuitivo e focado no essencial (Dark & Light)
    ============================================================================ */
 
 :root {
-  --bg: #0d1015;
-  --bg-elevated: #121720;
-  --bg-card: #161c26;
-  --bg-input: #0b0e14;
-  --border: #252e3d;
-  --border-strong: #334155;
+  --bg: #0b0d11;
+  --bg-elevated: #11141b;
+  --bg-card: #141821;
+  --bg-input: #0e1118;
+  --bg-hover: rgba(255, 255, 255, 0.04);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
   --border-focus: #f97316;
   --focus-ring: rgba(249, 115, 22, 0.22);
-  --text: #f1f5f9;
-  --text-muted: #94a3b8;
+  --text: #f4f6fa;
+  --text-muted: #8b95a7;
   --primary: #f97316;
-  --primary-soft: rgba(249, 115, 22, 0.14);
+  --primary-soft: rgba(249, 115, 22, 0.13);
   --accent: #38bdf8;
   --success: #10b981;
   --warning: #f59e0b;
   --danger: #ef4444;
-  --radius: 12px;
-  --radius-sm: 8px;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.18);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   --font: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
 }
 
 [data-theme="light"] {
-  --bg: #f4f6f9;
+  --bg: #f6f7f9;
   --bg-elevated: #ffffff;
   --bg-card: #ffffff;
-  --bg-input: #f8fafc;
-  --border: #dce3ec;
-  --border-strong: #cbd5e1;
+  --bg-input: #f8f9fb;
+  --bg-hover: rgba(15, 23, 42, 0.035);
+  --border: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.18);
   --border-focus: #ea580c;
-  --focus-ring: rgba(234, 88, 12, 0.18);
+  --focus-ring: rgba(234, 88, 12, 0.16);
   --text: #0f172a;
-  --text-muted: #475569;
+  --text-muted: #64748b;
   --primary: #ea580c;
   --primary-soft: rgba(234, 88, 12, 0.1);
   --accent: #0284c7;
   --success: #059669;
   --warning: #d97706;
   --danger: #dc2626;
-  --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 18px rgba(15, 23, 42, 0.04);
+  --shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -65,22 +67,21 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Números tabulares em valores financeiros, tabelas e métricas */
 .value, .k-val, td, input[type="number"], .breakdown-list strong, #profit-slider-badge, #discount-slider-badge {
   font-variant-numeric: tabular-nums;
 }
 
 /* ============================================================================
-   TOPBAR & NAVEGAÇÃO
+   TOPBAR MINIMALISTA
    ============================================================================ */
 header.topbar {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
-  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--bg-elevated) 86%, transparent);
+  backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
-  padding: 0.7rem 1.25rem;
+  padding: 0.6rem 1.5rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -88,43 +89,44 @@ header.topbar {
   gap: 0.75rem;
 }
 
-.brand { display: flex; align-items: center; gap: 0.65rem; font-weight: 700; font-size: 1.05rem; letter-spacing: -0.015em; }
+.brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; font-size: 1rem; letter-spacing: -0.02em; }
 .brand-badge {
   background: var(--primary);
   color: #fff;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   display: grid;
   place-items: center;
   font-weight: 800;
-  font-size: 0.9rem;
-  letter-spacing: -0.03em;
+  font-size: 0.82rem;
 }
 
-nav.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  background: var(--bg-input);
-  padding: 0.25rem;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-}
-
+nav.tabs { display: flex; flex-wrap: wrap; gap: 0.15rem; }
 nav.tabs button {
+  position: relative;
   background: transparent;
   color: var(--text-muted);
   border: none;
-  padding: 0.45rem 0.85rem;
-  border-radius: 7px;
+  padding: 0.5rem 0.85rem;
+  border-radius: 8px;
   cursor: pointer;
-  font-weight: 600;
-  font-size: 0.83rem;
+  font-weight: 500;
+  font-size: 0.84rem;
   transition: color 0.15s ease, background-color 0.15s ease;
 }
-nav.tabs button:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
-nav.tabs button.active { color: #fff; background: var(--primary); }
+nav.tabs button:hover { color: var(--text); background: var(--bg-hover); }
+nav.tabs button.active { color: var(--text); font-weight: 700; background: var(--bg-hover); }
+nav.tabs button.active::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 99px;
+  background: var(--primary);
+}
 
 .topbar-actions { display: flex; gap: 0.45rem; align-items: center; flex-wrap: wrap; }
 
@@ -132,12 +134,12 @@ nav.tabs button.active { color: #fff; background: var(--primary); }
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.32rem 0.7rem;
+  padding: 0.3rem 0.68rem;
   border-radius: 999px;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 600;
   border: 1px solid var(--border);
-  background: var(--bg-input);
+  background: transparent;
   color: var(--text-muted);
 }
 .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
@@ -145,26 +147,70 @@ nav.tabs button.active { color: #fff; background: var(--primary); }
 .sync-pill.saving .sync-dot { background: var(--primary); }
 
 /* ============================================================================
-   LAYOUT PRINCIPAL
+   CONTAINER & WORKSPACE GRID
    ============================================================================ */
-main.container { max-width: 1420px; margin: 0 auto; padding: 1.25rem; }
+main.container { max-width: 1280px; margin: 0 auto; padding: 1.5rem 1.25rem; }
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
 
 .calc-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.48fr) minmax(350px, 1fr);
-  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1.4fr) minmax(340px, 0.95fr);
+  gap: 1.5rem;
   align-items: start;
 }
 
-.sticky-summary { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 1rem; }
+.sticky-summary { position: sticky; top: 74px; display: flex; flex-direction: column; gap: 1rem; }
 
+/* Superfície única e limpa para os inputs da calculadora */
+.workspace-sheet {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+.sheet-section {
+  padding: 1.25rem 1.35rem;
+  border-bottom: 1px solid var(--border);
+}
+.sheet-section:last-child { border-bottom: none; }
+
+.section-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+
+.section-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+.section-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+}
+
+/* Cards padrão (outras abas e resumo) */
 .card {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 1.2rem;
+  padding: 1.25rem;
   box-shadow: var(--shadow);
   margin-bottom: 1rem;
 }
@@ -180,43 +226,145 @@ main.container { max-width: 1420px; margin: 0 auto; padding: 1.25rem; }
   padding-bottom: 0.65rem;
   border-bottom: 1px solid var(--border);
 }
-.card-title { font-size: 0.96rem; font-weight: 700; letter-spacing: -0.01em; }
+.card-title { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; }
 
 /* ============================================================================
-   FORMULÁRIOS & CONTROLES
+   DROPZONE COMPACTA (1 LINHA VISUAL)
    ============================================================================ */
-.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.85rem; }
+.dropzone {
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.85rem 1rem;
+  background: var(--bg-input);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.dropzone:hover, .dropzone.dragover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.dropzone-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  text-align: left;
+  flex-wrap: wrap;
+}
+.dropzone-title { font-size: 0.86rem; font-weight: 600; color: var(--text); }
+.dropzone-info {
+  margin-top: 0.7rem;
+  padding: 0.65rem;
+  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  text-align: left;
+  display: none;
+}
+.dropzone-info.visible { display: flex; gap: 0.75rem; align-items: center; }
+.dropzone-thumb { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; }
+
+/* ============================================================================
+   FORMULÁRIOS, STEPPER & CHIPS RÁPIDOS
+   ============================================================================ */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.85rem; }
 .field { display: flex; flex-direction: column; gap: 0.32rem; }
-.field label { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); }
+.field label { font-size: 0.76rem; font-weight: 600; color: var(--text-muted); }
 
 .field input, .field select, .field textarea {
   width: 100%;
   background: var(--bg-input);
   border: 1px solid var(--border);
   color: var(--text);
-  padding: 0.56rem 0.75rem;
+  padding: 0.6rem 0.78rem;
   border-radius: var(--radius-sm);
-  font-size: 0.89rem;
+  font-size: 0.9rem;
   font-family: inherit;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
 }
-
 .field input:focus, .field select:focus, .field textarea:focus {
   outline: none;
   border-color: var(--border-focus);
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
-/* Preço por kg vindo de predefinição do estoque: opacidade reduzida mas 100% editável */
-.field input.is-preset {
-  opacity: 0.58;
+.field input.is-preset { opacity: 0.55; }
+.field input.is-preset:hover, .field input.is-preset:focus { opacity: 1; }
+
+/* Stepper visual para quantidade */
+.stepper {
+  display: grid;
+  grid-template-columns: 38px 1fr 38px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
 }
-.field input.is-preset:hover,
-.field input.is-preset:focus {
-  opacity: 1;
+.stepper button {
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.stepper button:hover { background: var(--bg-hover); color: var(--primary); }
+.stepper input {
+  border: none !important;
+  background: transparent !important;
+  text-align: center;
+  font-weight: 700;
+  padding: 0.56rem 0.25rem !important;
+  box-shadow: none !important;
 }
 
-.help-text { font-size: 0.77rem; color: var(--text-muted); margin-top: 0.25rem; }
+/* Chips de atalho rápido (Lucro Desejado) */
+.chip-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.65rem; }
+.chip {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  padding: 0.34rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+.chip:hover { color: var(--text); border-color: var(--border-strong); }
+.chip.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+
+/* Acordeão minimalista (<details>) */
+details.minimal-fold {
+  border-top: 1px solid var(--border);
+}
+details.minimal-fold > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 1rem 1.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: background-color 0.15s, color 0.15s;
+}
+details.minimal-fold > summary::-webkit-details-marker { display: none; }
+details.minimal-fold > summary:hover { background: var(--bg-hover); color: var(--text); }
+details.minimal-fold[open] > summary { color: var(--text); }
+details.minimal-fold > summary::after {
+  content: '+';
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+details.minimal-fold[open] > summary::after { content: '−'; }
+.fold-body { padding: 0 1.35rem 1.25rem; }
+
+.help-text { font-size: 0.76rem; color: var(--text-muted); margin-top: 0.25rem; }
 
 /* Botões */
 .btn {
@@ -228,61 +376,31 @@ main.container { max-width: 1420px; margin: 0 auto; padding: 1.25rem; }
   padding: 0.5rem 0.95rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg-elevated);
+  background: transparent;
   color: var(--text);
   font-weight: 600;
-  font-size: 0.84rem;
+  font-size: 0.83rem;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
   text-decoration: none;
 }
-.btn:hover { border-color: var(--border-strong); background: color-mix(in srgb, var(--bg-elevated) 85%, var(--text) 6%); }
-.btn:active { transform: translateY(1px); }
+.btn:hover { border-color: var(--border-strong); background: var(--bg-hover); }
 .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
-
 .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
 .btn-primary:hover { background: color-mix(in srgb, var(--primary) 88%, #000); border-color: var(--primary); }
 .btn-success { background: var(--success); border-color: var(--success); color: #fff; }
 .btn-success:hover { background: color-mix(in srgb, var(--success) 88%, #000); border-color: var(--success); }
 .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
-.btn-danger:hover { background: color-mix(in srgb, var(--danger) 88%, #000); border-color: var(--danger); }
-.btn-sm { min-height: 32px; padding: 0.34rem 0.68rem; font-size: 0.78rem; }
+.btn-sm { min-height: 32px; padding: 0.34rem 0.68rem; font-size: 0.77rem; }
 .btn-group { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 
-/* Dropzone .3MF / .GCODE */
-.dropzone {
-  border: 1.5px dashed var(--border-strong);
-  border-radius: var(--radius);
-  padding: 1.25rem;
-  text-align: center;
-  background: var(--bg-input);
-  cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-.dropzone:hover, .dropzone.dragover {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-}
-.dropzone-info {
-  margin-top: 0.75rem;
-  padding: 0.7rem;
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  font-size: 0.83rem;
-  text-align: left;
-  display: none;
-}
-.dropzone-info.visible { display: flex; gap: 0.75rem; align-items: center; }
-.dropzone-thumb { width: 60px; height: 60px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; }
-
-/* Linhas dinâmicas */
+/* Linhas dinâmicas limpas */
 .dynamic-row {
   display: grid;
-  grid-template-columns: 2.2fr 0.85fr 0.85fr 0.85fr auto;
-  gap: 0.6rem;
+  grid-template-columns: 2.2fr 0.8fr 0.85fr 0.8fr auto;
+  gap: 0.55rem;
   align-items: end;
-  padding: 0.65rem;
+  padding: 0.6rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-input);
@@ -290,10 +408,10 @@ main.container { max-width: 1420px; margin: 0 auto; padding: 1.25rem; }
 }
 .extra-row {
   display: grid;
-  grid-template-columns: 2fr 0.8fr 1fr auto;
-  gap: 0.6rem;
+  grid-template-columns: 2fr 0.75fr 1fr auto;
+  gap: 0.55rem;
   align-items: end;
-  padding: 0.65rem;
+  padding: 0.6rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-input);
@@ -301,70 +419,65 @@ main.container { max-width: 1420px; margin: 0 auto; padding: 1.25rem; }
 }
 
 /* ============================================================================
-   RESUMO FINANCEIRO (HERO DISCRETO E PRECISO)
+   RESUMO LATERAL MINIMALISTA
    ============================================================================ */
 .price-hero {
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--primary);
-  border-radius: var(--radius);
-  padding: 1.05rem 1.15rem;
-  margin-bottom: 0.9rem;
+  padding: 0.25rem 0 1rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 1rem;
 }
 .price-hero .label { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); }
-.price-hero .value { font-size: 2.05rem; font-weight: 800; color: var(--text); letter-spacing: -0.025em; line-height: 1.15; margin: 0.15rem 0; }
-.price-hero .sub { font-size: 0.82rem; color: var(--text-muted); }
+.price-hero .value { font-size: 2.35rem; font-weight: 800; color: var(--text); letter-spacing: -0.03em; line-height: 1.1; margin: 0.2rem 0; }
+.price-hero .sub { font-size: 0.81rem; color: var(--text-muted); }
 
-.kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; margin-bottom: 0.9rem; }
-.kpi { background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.65rem 0.75rem; }
-.kpi .k-label { font-size: 0.74rem; color: var(--text-muted); font-weight: 500; }
-.kpi .k-val { font-size: 1.02rem; font-weight: 700; margin-top: 0.12rem; }
+.kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.55rem; margin-bottom: 0.9rem; }
+.kpi { background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.6rem 0.75rem; }
+.kpi .k-label { font-size: 0.72rem; color: var(--text-muted); font-weight: 500; }
+.kpi .k-val { font-size: 0.98rem; font-weight: 700; margin-top: 0.1rem; }
 .kpi .k-val.positive { color: var(--success); }
 .kpi .k-val.warning { color: var(--warning); }
 
-.cost-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--bg-input); margin: 0.75rem 0 0.5rem; }
+.cost-bar { display: flex; height: 7px; border-radius: 999px; overflow: hidden; background: var(--bg-input); margin: 0.5rem 0 0.55rem; }
 .cost-bar > div { height: 100%; transition: width 0.25s ease; }
-.legend { display: flex; flex-wrap: wrap; gap: 0.6rem; font-size: 0.73rem; color: var(--text-muted); margin-bottom: 0.8rem; }
-.legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
-.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.55rem; font-size: 0.71rem; color: var(--text-muted); margin-bottom: 0.6rem; }
+.legend span { display: inline-flex; align-items: center; gap: 0.28rem; }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
 
-.breakdown-list { list-style: none; display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.85rem; }
-.breakdown-list li { display: flex; justify-content: space-between; padding-bottom: 0.35rem; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
-.breakdown-list li.total-row { border-bottom: none; border-top: 1.5px solid var(--border-strong); padding-top: 0.5rem; font-weight: 700; }
+.breakdown-list { list-style: none; display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.83rem; margin-top: 0.65rem; }
+.breakdown-list li { display: flex; justify-content: space-between; padding-bottom: 0.3rem; border-bottom: 1px solid var(--border); }
+.breakdown-list li.total-row { border-bottom: none; padding-top: 0.35rem; font-weight: 700; }
 
-/* ============================================================================
-   TABELAS & BADGES
-   ============================================================================ */
+/* Tabelas */
 .table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-th, td { text-align: left; padding: 0.62rem 0.55rem; border-bottom: 1px solid var(--border); }
-th { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); }
-tr:hover td { background: rgba(255, 255, 255, 0.025); }
+table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+th, td { text-align: left; padding: 0.6rem 0.5rem; border-bottom: 1px solid var(--border); }
+th { font-size: 0.74rem; font-weight: 600; color: var(--text-muted); }
+tr:hover td { background: var(--bg-hover); }
 
-.badge { display: inline-block; padding: 0.18rem 0.55rem; border-radius: 6px; font-size: 0.72rem; font-weight: 600; }
-.badge-blue { background: rgba(56, 189, 248, 0.14); color: var(--accent); }
-.badge-green { background: rgba(16, 185, 129, 0.14); color: var(--success); }
+.badge { display: inline-block; padding: 0.16rem 0.52rem; border-radius: 999px; font-size: 0.71rem; font-weight: 600; }
+.badge-blue { background: rgba(56, 189, 248, 0.13); color: var(--accent); }
+.badge-green { background: rgba(16, 185, 129, 0.13); color: var(--success); }
 .badge-amber { background: var(--primary-soft); color: var(--primary); }
 
-.stock-bar-bg { width: 100px; height: 7px; border-radius: 999px; background: var(--bg-input); overflow: hidden; border: 1px solid var(--border); }
+.stock-bar-bg { width: 96px; height: 6px; border-radius: 999px; background: var(--bg-input); overflow: hidden; }
 .stock-bar-fill { height: 100%; }
 
-.segmented { display: inline-flex; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 2px; }
-.segmented button { border: none; background: transparent; color: var(--text-muted); padding: 0.34rem 0.72rem; border-radius: 6px; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+.segmented { display: inline-flex; background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
+.segmented button { border: none; background: transparent; color: var(--text-muted); padding: 0.3rem 0.68rem; border-radius: 6px; font-size: 0.76rem; font-weight: 600; cursor: pointer; }
 .segmented button.active { background: var(--primary); color: #fff; }
 
-/* Sliders táteis */
-.slider-wrap { display: flex; flex-direction: column; gap: 0.42rem; margin-top: 0.4rem; }
-.slider-header { display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; font-weight: 600; color: var(--text-muted); }
+/* Sliders táteis minimalistas */
+.slider-wrap { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.35rem; }
+.slider-header { display: flex; justify-content: space-between; align-items: center; font-size: 0.77rem; font-weight: 600; color: var(--text-muted); }
 .slider-header span:last-child { color: var(--primary); font-weight: 700; }
 
 input[type="range"].touch-slider {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 8px;
+  height: 6px;
   border-radius: 999px;
-  background: var(--border);
+  background: var(--border-strong);
   outline: none;
   padding: 0;
   border: none;
@@ -372,28 +485,26 @@ input[type="range"].touch-slider {
 input[type="range"].touch-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: var(--primary);
   border: 2.5px solid var(--bg-card);
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 input[type="range"].touch-slider::-moz-range-thumb {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: var(--primary);
   border: 2.5px solid var(--bg-card);
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
-/* Editor JSON & API */
 .code-editor {
   width: 100%;
-  min-height: 300px;
+  min-height: 280px;
   font-family: Consolas, 'Courier New', monospace;
   font-size: 0.82rem;
   background: var(--bg-input);
@@ -418,17 +529,16 @@ input[type="range"].touch-slider::-moz-range-thumb {
   font-size: 0.83rem;
 }
 
-/* Modais & PDF Editor */
-.modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.68); backdrop-filter: blur(4px); display: none; place-items: center; z-index: 100; padding: 1rem; }
+/* Modais */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(6px); display: none; place-items: center; z-index: 100; padding: 1rem; }
 .modal-backdrop.open { display: grid; }
-.modal { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); max-width: 640px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 1.25rem; box-shadow: var(--shadow); }
+.modal { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); max-width: 640px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 1.35rem; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); }
 
-.check-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.55rem; margin: 0.75rem 0; }
-.check-item { display: flex; align-items: center; gap: 0.5rem; padding: 0.52rem 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-input); font-size: 0.83rem; cursor: pointer; }
+.check-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.5rem; margin: 0.75rem 0; }
+.check-item { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-input); font-size: 0.82rem; cursor: pointer; }
 .photo-preview-box { display: flex; align-items: center; gap: 0.85rem; padding: 0.75rem; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-input); margin-top: 0.45rem; }
 .photo-preview-box img { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); background: #000; }
 
-/* Toast */
 #toast {
   position: fixed;
   bottom: 78px;
@@ -436,15 +546,15 @@ input[type="range"].touch-slider::-moz-range-thumb {
   background: var(--bg-elevated);
   border: 1px solid var(--primary);
   color: var(--text);
-  padding: 0.72rem 1.05rem;
+  padding: 0.7rem 1rem;
   border-radius: var(--radius-sm);
-  box-shadow: var(--shadow);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
   z-index: 999;
   opacity: 0;
   transform: translateY(10px);
   pointer-events: none;
   transition: opacity 0.2s ease, transform 0.2s ease;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 600;
 }
 #toast.show { opacity: 1; transform: translateY(0); }
@@ -452,24 +562,24 @@ input[type="range"].touch-slider::-moz-range-thumb {
 #client-quote-view { display: none; max-width: 760px; margin: 2rem auto; padding: 1.5rem; }
 #client-quote-view.active { display: block; }
 
-/* Navegação inferior Mobile */
 .mobile-nav {
   display: none;
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
-  background: var(--bg-elevated);
+  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+  backdrop-filter: blur(12px);
   border-top: 1px solid var(--border);
   z-index: 60;
-  padding: 0.35rem 0.25rem;
+  padding: 0.3rem 0.25rem;
   justify-content: space-around;
 }
 .mobile-nav button {
   background: transparent;
   border: none;
   color: var(--text-muted);
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   font-weight: 600;
   min-height: 44px;
   padding: 0.4rem 0.5rem;
@@ -484,10 +594,12 @@ input[type="range"].touch-slider::-moz-range-thumb {
 }
 
 @media (max-width: 768px) {
+  header.topbar { padding: 0.6rem 0.9rem; }
   nav.tabs { display: none; }
   .mobile-nav { display: flex; }
   body { padding-bottom: 72px; }
-  main.container { padding: 0.9rem; }
+  main.container { padding: 0.85rem; }
+  .sheet-section { padding: 1rem; }
   .dynamic-row, .extra-row { grid-template-columns: 1fr 1fr; }
 }
 
@@ -535,35 +647,37 @@ input[type="range"].touch-slider::-moz-range-thumb {
 
   <main class="container">
     <!-- =================================================================
-         ABA 1: CALCULADORA (APENAS VALORES ALTERADOS COM FREQUÊNCIA)
+         ABA 1: CALCULADORA MINIMALISTA & VISUAL
          ================================================================= -->
     <section class="tab-panel active" id="tab-calc">
       <div class="calc-grid">
-        <div>
-          <!-- IMPORTAÇÃO .3MF / .GCODE -->
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">Importar .3MF fatiado ou .GCODE</div>
-              <span class="badge badge-blue">Bambu / Orca / Prusa / Cura</span>
-            </div>
+        <!-- SUPERFÍCIE ÚNICA E LIMPA DE ENTRADA -->
+        <div class="workspace-sheet">
+          <!-- IMPORTAÇÃO COMPACTA .3MF / .GCODE -->
+          <div class="sheet-section">
             <div class="dropzone" id="slicer-dropzone">
               <input type="file" id="slicer-file-input" accept=".gcode,.gco,.g,.3mf" hidden />
-              <div style="font-weight:700;">Arraste ou toque para selecionar .3MF / .GCODE</div>
-              <div class="help-text">Extrai tempo, múltiplos filamentos (AMS), purga e miniatura automaticamente.</div>
+              <div class="dropzone-compact">
+                <div>
+                  <div class="dropzone-title">Importar arquivo do fatiador (.3MF ou .GCODE)</div>
+                  <div class="help-text" style="margin:0;">Preenche tempo, peso e cores AMS automaticamente (Bambu, Orca, Prusa, Cura)</div>
+                </div>
+                <span class="badge badge-amber">Selecionar arquivo</span>
+              </div>
               <div class="dropzone-info" id="slicer-info"></div>
             </div>
           </div>
 
-          <!-- PRODUTO E IMPRESSORA -->
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">Produto &amp; Impressora</div>
+          <!-- PRODUTO, IMPRESSORA & QUANTIDADE VISUAL -->
+          <div class="sheet-section">
+            <div class="section-top">
+              <div class="section-label"><span class="section-icon">◫</span> Produto</div>
               <button class="btn btn-sm" id="btn-reset-calc">Limpar</button>
             </div>
             <div class="form-grid">
               <div class="field" style="grid-column: span 2;">
                 <label>Nome do Produto</label>
-                <input type="text" id="proj-name" value="Peça 3D Personalizada" />
+                <input type="text" id="proj-name" value="Peça 3D Personalizada" placeholder="Ex: Suporte de Controle PS5" />
               </div>
               <div class="field">
                 <label>Impressora</label>
@@ -571,109 +685,120 @@ input[type="range"].touch-slider::-moz-range-thumb {
               </div>
               <div class="field">
                 <label>Quantidade</label>
-                <input type="number" id="proj-qty" min="1" value="1" />
-              </div>
-              <div class="field">
-                <label>Modo de Quantidade</label>
-                <select id="proj-qty-mode">
-                  <option value="per_plate">Tempo/Peso já é do lote</option>
-                  <option value="per_unit">Multiplicar por peça</option>
-                </select>
-              </div>
-              <div class="field">
-                <label>Prazo (dias)</label>
-                <input type="number" id="proj-leadtime" min="0" value="3" />
+                <div class="stepper">
+                  <button type="button" id="btn-qty-minus" aria-label="Diminuir quantidade">−</button>
+                  <input type="number" id="proj-qty" min="1" value="1" />
+                  <button type="button" id="btn-qty-plus" aria-label="Aumentar quantidade">+</button>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- FILAMENTOS / MATERIAIS -->
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">Filamentos / Materiais (AMS)</div>
-              <button class="btn btn-sm btn-primary" id="btn-add-material">+ Adicionar Filamento</button>
+          <!-- FILAMENTOS (AMS) -->
+          <div class="sheet-section">
+            <div class="section-top">
+              <div class="section-label"><span class="section-icon">◎</span> Filamentos</div>
+              <button class="btn btn-sm btn-primary" id="btn-add-material">+ Cor</button>
             </div>
             <div id="materials-list"></div>
           </div>
 
-          <!-- 4. TEMPO DE IMPRESSÃO E MÃO DE OBRA -->
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">Tempo de Impressão</div>
-              <span class="help-text" style="margin:0;">Energia e hora técnica em Configurações</span>
+          <!-- TEMPO DE IMPRESSÃO & MÃO DE OBRA -->
+          <div class="sheet-section">
+            <div class="section-top">
+              <div class="section-label"><span class="section-icon">◷</span> Tempo</div>
+              <span class="help-text" style="margin:0;">kWh e hora técnica em Configurações</span>
             </div>
             <div class="form-grid">
               <div class="field"><label>Horas de Impressão</label><input type="number" id="time-hours" min="0" value="3" /></div>
-              <div class="field"><label>Minutos de Impressão</label><input type="number" id="time-minutes" min="0" max="59" value="30" /></div>
+              <div class="field"><label>Minutos</label><input type="number" id="time-minutes" min="0" max="59" value="30" /></div>
               <div class="field"><label>Mão de Obra (min)</label><input type="number" id="labor-minutes" min="0" value="15" /></div>
             </div>
           </div>
 
-          <!-- ITENS EXTRAS -->
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">Itens Extras (Embalagem / Ferragens)</div>
-              <button class="btn btn-sm btn-primary" id="btn-add-extra">+ Adicionar Extra</button>
-            </div>
-            <div id="extras-list"></div>
-          </div>
-
-          <!-- LUCRO DESEJADO (COM SLIDERS) & ARREDONDAMENTO -->
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">Lucro Desejado &amp; Arredondamento</div>
+          <!-- LUCRO DESEJADO COM CHIPS RÁPIDOS + SLIDER + ARREDONDAR -->
+          <div class="sheet-section">
+            <div class="section-top">
+              <div class="section-label"><span class="section-icon">%</span> Lucro Desejado</div>
               <div class="segmented" id="pricing-mode-toggle">
-                <button type="button" data-mode="markup" class="active">Lucro Desejado (%)</button>
-                <button type="button" data-mode="margin">Margem Real (%)</button>
+                <button type="button" data-mode="markup" class="active">Lucro (%)</button>
+                <button type="button" data-mode="margin">Margem (%)</button>
               </div>
             </div>
 
-            <div class="form-grid">
+            <div class="chip-row" id="profit-quick-chips">
+              <button type="button" class="chip" data-profit="50">50%</button>
+              <button type="button" class="chip active" data-profit="100">100%</button>
+              <button type="button" class="chip" data-profit="150">150%</button>
+              <button type="button" class="chip" data-profit="200">200%</button>
+              <button type="button" class="chip" data-profit="300">300%</button>
+            </div>
+
+            <div class="form-grid" style="align-items:end;">
               <div class="field" style="grid-column: span 2;">
                 <label id="profit-label">Lucro Desejado sobre Custo (%)</label>
-                <input type="number" id="profit-percent" min="0" max="1000" value="100" />
-                <div class="slider-wrap">
+                <div class="slider-wrap" style="margin-top:0;">
                   <div class="slider-header">
-                    <span>Ajuste rápido (Slider)</span>
+                    <input type="number" id="profit-percent" min="0" max="1000" value="100" style="max-width:110px;padding:0.42rem 0.6rem;" />
                     <span id="profit-slider-badge">100%</span>
                   </div>
                   <input type="range" id="profit-slider" class="touch-slider" min="0" max="400" step="5" value="100" />
                 </div>
               </div>
-
               <div class="field">
-                <label>Desconto (%)</label>
-                <input type="number" id="proj-discount" min="0" max="90" step="1" value="0" />
-                <div class="slider-wrap">
-                  <div class="slider-header">
-                    <span>Desconto</span>
-                    <span id="discount-slider-badge">0%</span>
-                  </div>
-                  <input type="range" id="discount-slider" class="touch-slider" min="0" max="50" step="1" value="0" />
-                </div>
+                <label>Arredondar Preço Final</label>
+                <select id="price-rounding">
+                  <option value="none">Exato (R$ 0,01)</option>
+                  <option value="0.5">Múltiplo R$ 0,50</option>
+                  <option value="1">Múltiplo R$ 1,00</option>
+                  <option value="5">Múltiplo R$ 5,00</option>
+                  <option value="90">Terminar em ,90</option>
+                </select>
               </div>
             </div>
-
-            <div class="field" style="margin-top:0.85rem;">
-              <label>Observações do Produto (opcional)</label>
-              <textarea id="proj-notes" rows="2" placeholder="Detalhes da peça, cor, acabamento..."></textarea>
-            </div>
-
-            <!-- OPÇÃO ARREDONDAR PREÇO NO FINAL -->
-            <div class="field" style="margin-top:0.85rem;padding-top:0.75rem;border-top:1px solid var(--border);">
-              <label>Arredondar Preço Final</label>
-              <select id="price-rounding">
-                <option value="none">Não arredondar (Exato — R$ 0,01)</option>
-                <option value="0.5">Arredondar para múltiplo de R$ 0,50</option>
-                <option value="1">Arredondar para múltiplo de R$ 1,00</option>
-                <option value="5">Arredondar para múltiplo de R$ 5,00</option>
-                <option value="90">Preço psicológico (terminar em ,90)</option>
-              </select>
-            </div>
           </div>
+
+          <!-- OPÇÕES EXTRAS RECOLHÍVEIS (MANTÉM A TELA SUPER LIMPA!) -->
+          <details class="minimal-fold">
+            <summary>Extras, Desconto, Prazo e Observações</summary>
+            <div class="fold-body">
+              <div class="form-grid" style="margin-bottom:0.9rem;">
+                <div class="field">
+                  <label>Modo de Quantidade</label>
+                  <select id="proj-qty-mode">
+                    <option value="per_plate">Tempo/Peso já é do lote</option>
+                    <option value="per_unit">Multiplicar por peça</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Prazo (dias)</label>
+                  <input type="number" id="proj-leadtime" min="0" value="3" />
+                </div>
+                <div class="field">
+                  <label>Desconto (%)</label>
+                  <input type="number" id="proj-discount" min="0" max="90" step="1" value="0" />
+                  <div class="slider-wrap">
+                    <div class="slider-header"><span>Slider</span><span id="discount-slider-badge">0%</span></div>
+                    <input type="range" id="discount-slider" class="touch-slider" min="0" max="50" step="1" value="0" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="section-top" style="margin-bottom:0.55rem;">
+                <label style="font-size:0.78rem;font-weight:700;color:var(--text-muted);">Itens Extras (Embalagem / Ferragens)</label>
+                <button class="btn btn-sm" id="btn-add-extra">+ Item Extra</button>
+              </div>
+              <div id="extras-list" style="margin-bottom:0.9rem;"></div>
+
+              <div class="field">
+                <label>Observações do Produto (aparece no PDF se ativado)</label>
+                <textarea id="proj-notes" rows="2" placeholder="Detalhes da peça, cor, acabamento..."></textarea>
+              </div>
+            </div>
+          </details>
         </div>
 
-        <!-- COLUNA DIREITA: RESUMO & FINALIZAÇÃO -->
+        <!-- COLUNA DIREITA: RESUMO MINIMALISTA & AÇÕES -->
         <aside class="sticky-summary">
           <div class="card">
             <div class="price-hero">
@@ -698,13 +823,32 @@ input[type="range"].touch-slider::-moz-range-thumb {
               <span><i class="dot" style="background:#64748b"></i>Extras/Risco</span>
               <span><i class="dot" style="background:#22c55e"></i>Lucro</span>
             </div>
-            <ul class="breakdown-list" id="cost-breakdown"></ul>
+
+            <details style="margin-top:0.4rem;">
+              <summary style="cursor:pointer;font-size:0.78rem;font-weight:600;color:var(--text-muted);user-select:none;">Ver detalhamento dos custos</summary>
+              <ul class="breakdown-list" id="cost-breakdown"></ul>
+            </details>
+
+            <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);">
+              <div class="btn-group" style="margin-bottom:0.5rem;">
+                <button class="btn btn-primary" style="flex:1;" id="btn-open-pdf-editor">Editar &amp; Gerar PDF</button>
+                <button class="btn btn-success" style="flex:1;" id="btn-save-project">Salvar Produto</button>
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-sm" style="flex:1;" id="btn-export-whatsapp">WhatsApp</button>
+                <button class="btn btn-sm" style="flex:1;" id="btn-share-link">Link Cliente</button>
+              </div>
+              <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.75rem;color:var(--text-muted);margin-top:0.65rem;cursor:pointer;">
+                <input type="checkbox" id="chk-deduct-stock" />
+                Dar baixa automática no estoque ao salvar
+              </label>
+            </div>
           </div>
 
           <div class="card">
-            <div class="card-header">
-              <div class="card-title">Marketplaces (Gross-up)</div>
-              <span class="badge badge-green">Sincronizado</span>
+            <div class="card-header" style="margin-bottom:0.6rem;padding-bottom:0.45rem;">
+              <div class="card-title">Marketplaces</div>
+              <span class="badge badge-green">Gross-up</span>
             </div>
             <div class="table-wrap">
               <table>
@@ -712,23 +856,6 @@ input[type="range"].touch-slider::-moz-range-thumb {
                 <tbody id="quick-marketplaces-body"></tbody>
               </table>
             </div>
-          </div>
-
-          <!-- SALVAR PRODUTO & FINALIZAR ORÇAMENTO / PDF -->
-          <div class="card">
-            <div class="card-header"><div class="card-title">Finalizar &amp; Salvar Produto</div></div>
-            <div class="btn-group" style="margin-bottom:0.6rem;">
-              <button class="btn btn-primary" id="btn-open-pdf-editor">Editar &amp; Gerar PDF</button>
-              <button class="btn btn-success" id="btn-save-project">Salvar em Produtos</button>
-            </div>
-            <div class="btn-group">
-              <button class="btn btn-sm" id="btn-export-whatsapp">WhatsApp</button>
-              <button class="btn btn-sm" id="btn-share-link">Link Cliente</button>
-            </div>
-            <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.78rem;color:var(--text-muted);margin-top:0.65rem;cursor:pointer;">
-              <input type="checkbox" id="chk-deduct-stock" />
-              Dar baixa automática no estoque ao salvar produto
-            </label>
           </div>
         </aside>
       </div>
@@ -2571,19 +2698,47 @@ async function init() {
       document.getElementById(id).addEventListener('change', recalculate);
     });
 
-  // Sincronização bidirecional Slider <-> Input de Lucro Desejado
+  // Sincronização bidirecional Slider <-> Input <-> Chips de Lucro Desejado
   const profitNum = document.getElementById('profit-percent');
   const profitSlider = document.getElementById('profit-slider');
   const profitBadge = document.getElementById('profit-slider-badge');
+  const syncProfitChips = (val) => {
+    document.querySelectorAll('#profit-quick-chips .chip').forEach(ch => {
+      ch.classList.toggle('active', Number(ch.dataset.profit) === Number(val));
+    });
+  };
   profitSlider.addEventListener('input', () => {
     profitNum.value = profitSlider.value;
     profitBadge.textContent = profitSlider.value + '%';
+    syncProfitChips(profitSlider.value);
     recalculate();
   });
   profitNum.addEventListener('input', () => {
     const val = Math.max(0, +profitNum.value || 0);
     profitSlider.value = Math.min(+profitSlider.max, val);
     profitBadge.textContent = val + '%';
+    syncProfitChips(val);
+    recalculate();
+  });
+  document.querySelectorAll('#profit-quick-chips .chip').forEach(ch => {
+    ch.addEventListener('click', () => {
+      const val = Number(ch.dataset.profit);
+      profitNum.value = val;
+      profitSlider.value = Math.min(+profitSlider.max, val);
+      profitBadge.textContent = val + '%';
+      syncProfitChips(val);
+      recalculate();
+    });
+  });
+
+  // Stepper visual de quantidade (- / +)
+  const qtyInput = document.getElementById('proj-qty');
+  document.getElementById('btn-qty-minus')?.addEventListener('click', () => {
+    qtyInput.value = Math.max(1, (parseInt(qtyInput.value, 10) || 1) - 1);
+    recalculate();
+  });
+  document.getElementById('btn-qty-plus')?.addEventListener('click', () => {
+    qtyInput.value = (parseInt(qtyInput.value, 10) || 1) + 1;
     recalculate();
   });
 

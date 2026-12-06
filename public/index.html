@@ -47,35 +47,37 @@
 
   <main class="container">
     <!-- =================================================================
-         ABA 1: CALCULADORA (APENAS VALORES ALTERADOS COM FREQUÊNCIA)
+         ABA 1: CALCULADORA MINIMALISTA & VISUAL
          ================================================================= -->
     <section class="tab-panel active" id="tab-calc">
       <div class="calc-grid">
-        <div>
-          <!-- IMPORTAÇÃO .3MF / .GCODE -->
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">Importar .3MF fatiado ou .GCODE</div>
-              <span class="badge badge-blue">Bambu / Orca / Prusa / Cura</span>
-            </div>
+        <!-- SUPERFÍCIE ÚNICA E LIMPA DE ENTRADA -->
+        <div class="workspace-sheet">
+          <!-- IMPORTAÇÃO COMPACTA .3MF / .GCODE -->
+          <div class="sheet-section">
             <div class="dropzone" id="slicer-dropzone">
               <input type="file" id="slicer-file-input" accept=".gcode,.gco,.g,.3mf" hidden />
-              <div style="font-weight:700;">Arraste ou toque para selecionar .3MF / .GCODE</div>
-              <div class="help-text">Extrai tempo, múltiplos filamentos (AMS), purga e miniatura automaticamente.</div>
+              <div class="dropzone-compact">
+                <div>
+                  <div class="dropzone-title">Importar arquivo do fatiador (.3MF ou .GCODE)</div>
+                  <div class="help-text" style="margin:0;">Preenche tempo, peso e cores AMS automaticamente (Bambu, Orca, Prusa, Cura)</div>
+                </div>
+                <span class="badge badge-amber">Selecionar arquivo</span>
+              </div>
               <div class="dropzone-info" id="slicer-info"></div>
             </div>
           </div>
 
-          <!-- PRODUTO E IMPRESSORA -->
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">Produto &amp; Impressora</div>
+          <!-- PRODUTO, IMPRESSORA & QUANTIDADE VISUAL -->
+          <div class="sheet-section">
+            <div class="section-top">
+              <div class="section-label"><span class="section-icon">◫</span> Produto</div>
               <button class="btn btn-sm" id="btn-reset-calc">Limpar</button>
             </div>
             <div class="form-grid">
               <div class="field" style="grid-column: span 2;">
                 <label>Nome do Produto</label>
-                <input type="text" id="proj-name" value="Peça 3D Personalizada" />
+                <input type="text" id="proj-name" value="Peça 3D Personalizada" placeholder="Ex: Suporte de Controle PS5" />
               </div>
               <div class="field">
                 <label>Impressora</label>
@@ -83,109 +85,120 @@
               </div>
               <div class="field">
                 <label>Quantidade</label>
-                <input type="number" id="proj-qty" min="1" value="1" />
-              </div>
-              <div class="field">
-                <label>Modo de Quantidade</label>
-                <select id="proj-qty-mode">
-                  <option value="per_plate">Tempo/Peso já é do lote</option>
-                  <option value="per_unit">Multiplicar por peça</option>
-                </select>
-              </div>
-              <div class="field">
-                <label>Prazo (dias)</label>
-                <input type="number" id="proj-leadtime" min="0" value="3" />
+                <div class="stepper">
+                  <button type="button" id="btn-qty-minus" aria-label="Diminuir quantidade">−</button>
+                  <input type="number" id="proj-qty" min="1" value="1" />
+                  <button type="button" id="btn-qty-plus" aria-label="Aumentar quantidade">+</button>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- FILAMENTOS / MATERIAIS -->
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">Filamentos / Materiais (AMS)</div>
-              <button class="btn btn-sm btn-primary" id="btn-add-material">+ Adicionar Filamento</button>
+          <!-- FILAMENTOS (AMS) -->
+          <div class="sheet-section">
+            <div class="section-top">
+              <div class="section-label"><span class="section-icon">◎</span> Filamentos</div>
+              <button class="btn btn-sm btn-primary" id="btn-add-material">+ Cor</button>
             </div>
             <div id="materials-list"></div>
           </div>
 
-          <!-- 4. TEMPO DE IMPRESSÃO E MÃO DE OBRA -->
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">Tempo de Impressão</div>
-              <span class="help-text" style="margin:0;">Energia e hora técnica em Configurações</span>
+          <!-- TEMPO DE IMPRESSÃO & MÃO DE OBRA -->
+          <div class="sheet-section">
+            <div class="section-top">
+              <div class="section-label"><span class="section-icon">◷</span> Tempo</div>
+              <span class="help-text" style="margin:0;">kWh e hora técnica em Configurações</span>
             </div>
             <div class="form-grid">
               <div class="field"><label>Horas de Impressão</label><input type="number" id="time-hours" min="0" value="3" /></div>
-              <div class="field"><label>Minutos de Impressão</label><input type="number" id="time-minutes" min="0" max="59" value="30" /></div>
+              <div class="field"><label>Minutos</label><input type="number" id="time-minutes" min="0" max="59" value="30" /></div>
               <div class="field"><label>Mão de Obra (min)</label><input type="number" id="labor-minutes" min="0" value="15" /></div>
             </div>
           </div>
 
-          <!-- ITENS EXTRAS -->
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">Itens Extras (Embalagem / Ferragens)</div>
-              <button class="btn btn-sm btn-primary" id="btn-add-extra">+ Adicionar Extra</button>
-            </div>
-            <div id="extras-list"></div>
-          </div>
-
-          <!-- LUCRO DESEJADO (COM SLIDERS) & ARREDONDAMENTO -->
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">Lucro Desejado &amp; Arredondamento</div>
+          <!-- LUCRO DESEJADO COM CHIPS RÁPIDOS + SLIDER + ARREDONDAR -->
+          <div class="sheet-section">
+            <div class="section-top">
+              <div class="section-label"><span class="section-icon">%</span> Lucro Desejado</div>
               <div class="segmented" id="pricing-mode-toggle">
-                <button type="button" data-mode="markup" class="active">Lucro Desejado (%)</button>
-                <button type="button" data-mode="margin">Margem Real (%)</button>
+                <button type="button" data-mode="markup" class="active">Lucro (%)</button>
+                <button type="button" data-mode="margin">Margem (%)</button>
               </div>
             </div>
 
-            <div class="form-grid">
+            <div class="chip-row" id="profit-quick-chips">
+              <button type="button" class="chip" data-profit="50">50%</button>
+              <button type="button" class="chip active" data-profit="100">100%</button>
+              <button type="button" class="chip" data-profit="150">150%</button>
+              <button type="button" class="chip" data-profit="200">200%</button>
+              <button type="button" class="chip" data-profit="300">300%</button>
+            </div>
+
+            <div class="form-grid" style="align-items:end;">
               <div class="field" style="grid-column: span 2;">
                 <label id="profit-label">Lucro Desejado sobre Custo (%)</label>
-                <input type="number" id="profit-percent" min="0" max="1000" value="100" />
-                <div class="slider-wrap">
+                <div class="slider-wrap" style="margin-top:0;">
                   <div class="slider-header">
-                    <span>Ajuste rápido (Slider)</span>
+                    <input type="number" id="profit-percent" min="0" max="1000" value="100" style="max-width:110px;padding:0.42rem 0.6rem;" />
                     <span id="profit-slider-badge">100%</span>
                   </div>
                   <input type="range" id="profit-slider" class="touch-slider" min="0" max="400" step="5" value="100" />
                 </div>
               </div>
-
               <div class="field">
-                <label>Desconto (%)</label>
-                <input type="number" id="proj-discount" min="0" max="90" step="1" value="0" />
-                <div class="slider-wrap">
-                  <div class="slider-header">
-                    <span>Desconto</span>
-                    <span id="discount-slider-badge">0%</span>
-                  </div>
-                  <input type="range" id="discount-slider" class="touch-slider" min="0" max="50" step="1" value="0" />
-                </div>
+                <label>Arredondar Preço Final</label>
+                <select id="price-rounding">
+                  <option value="none">Exato (R$ 0,01)</option>
+                  <option value="0.5">Múltiplo R$ 0,50</option>
+                  <option value="1">Múltiplo R$ 1,00</option>
+                  <option value="5">Múltiplo R$ 5,00</option>
+                  <option value="90">Terminar em ,90</option>
+                </select>
               </div>
             </div>
-
-            <div class="field" style="margin-top:0.85rem;">
-              <label>Observações do Produto (opcional)</label>
-              <textarea id="proj-notes" rows="2" placeholder="Detalhes da peça, cor, acabamento..."></textarea>
-            </div>
-
-            <!-- OPÇÃO ARREDONDAR PREÇO NO FINAL -->
-            <div class="field" style="margin-top:0.85rem;padding-top:0.75rem;border-top:1px solid var(--border);">
-              <label>Arredondar Preço Final</label>
-              <select id="price-rounding">
-                <option value="none">Não arredondar (Exato — R$ 0,01)</option>
-                <option value="0.5">Arredondar para múltiplo de R$ 0,50</option>
-                <option value="1">Arredondar para múltiplo de R$ 1,00</option>
-                <option value="5">Arredondar para múltiplo de R$ 5,00</option>
-                <option value="90">Preço psicológico (terminar em ,90)</option>
-              </select>
-            </div>
           </div>
+
+          <!-- OPÇÕES EXTRAS RECOLHÍVEIS (MANTÉM A TELA SUPER LIMPA!) -->
+          <details class="minimal-fold">
+            <summary>Extras, Desconto, Prazo e Observações</summary>
+            <div class="fold-body">
+              <div class="form-grid" style="margin-bottom:0.9rem;">
+                <div class="field">
+                  <label>Modo de Quantidade</label>
+                  <select id="proj-qty-mode">
+                    <option value="per_plate">Tempo/Peso já é do lote</option>
+                    <option value="per_unit">Multiplicar por peça</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Prazo (dias)</label>
+                  <input type="number" id="proj-leadtime" min="0" value="3" />
+                </div>
+                <div class="field">
+                  <label>Desconto (%)</label>
+                  <input type="number" id="proj-discount" min="0" max="90" step="1" value="0" />
+                  <div class="slider-wrap">
+                    <div class="slider-header"><span>Slider</span><span id="discount-slider-badge">0%</span></div>
+                    <input type="range" id="discount-slider" class="touch-slider" min="0" max="50" step="1" value="0" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="section-top" style="margin-bottom:0.55rem;">
+                <label style="font-size:0.78rem;font-weight:700;color:var(--text-muted);">Itens Extras (Embalagem / Ferragens)</label>
+                <button class="btn btn-sm" id="btn-add-extra">+ Item Extra</button>
+              </div>
+              <div id="extras-list" style="margin-bottom:0.9rem;"></div>
+
+              <div class="field">
+                <label>Observações do Produto (aparece no PDF se ativado)</label>
+                <textarea id="proj-notes" rows="2" placeholder="Detalhes da peça, cor, acabamento..."></textarea>
+              </div>
+            </div>
+          </details>
         </div>
 
-        <!-- COLUNA DIREITA: RESUMO & FINALIZAÇÃO -->
+        <!-- COLUNA DIREITA: RESUMO MINIMALISTA & AÇÕES -->
         <aside class="sticky-summary">
           <div class="card">
             <div class="price-hero">
@@ -210,13 +223,32 @@
               <span><i class="dot" style="background:#64748b"></i>Extras/Risco</span>
               <span><i class="dot" style="background:#22c55e"></i>Lucro</span>
             </div>
-            <ul class="breakdown-list" id="cost-breakdown"></ul>
+
+            <details style="margin-top:0.4rem;">
+              <summary style="cursor:pointer;font-size:0.78rem;font-weight:600;color:var(--text-muted);user-select:none;">Ver detalhamento dos custos</summary>
+              <ul class="breakdown-list" id="cost-breakdown"></ul>
+            </details>
+
+            <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);">
+              <div class="btn-group" style="margin-bottom:0.5rem;">
+                <button class="btn btn-primary" style="flex:1;" id="btn-open-pdf-editor">Editar &amp; Gerar PDF</button>
+                <button class="btn btn-success" style="flex:1;" id="btn-save-project">Salvar Produto</button>
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-sm" style="flex:1;" id="btn-export-whatsapp">WhatsApp</button>
+                <button class="btn btn-sm" style="flex:1;" id="btn-share-link">Link Cliente</button>
+              </div>
+              <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.75rem;color:var(--text-muted);margin-top:0.65rem;cursor:pointer;">
+                <input type="checkbox" id="chk-deduct-stock" />
+                Dar baixa automática no estoque ao salvar
+              </label>
+            </div>
           </div>
 
           <div class="card">
-            <div class="card-header">
-              <div class="card-title">Marketplaces (Gross-up)</div>
-              <span class="badge badge-green">Sincronizado</span>
+            <div class="card-header" style="margin-bottom:0.6rem;padding-bottom:0.45rem;">
+              <div class="card-title">Marketplaces</div>
+              <span class="badge badge-green">Gross-up</span>
             </div>
             <div class="table-wrap">
               <table>
@@ -224,23 +256,6 @@
                 <tbody id="quick-marketplaces-body"></tbody>
               </table>
             </div>
-          </div>
-
-          <!-- SALVAR PRODUTO & FINALIZAR ORÇAMENTO / PDF -->
-          <div class="card">
-            <div class="card-header"><div class="card-title">Finalizar &amp; Salvar Produto</div></div>
-            <div class="btn-group" style="margin-bottom:0.6rem;">
-              <button class="btn btn-primary" id="btn-open-pdf-editor">Editar &amp; Gerar PDF</button>
-              <button class="btn btn-success" id="btn-save-project">Salvar em Produtos</button>
-            </div>
-            <div class="btn-group">
-              <button class="btn btn-sm" id="btn-export-whatsapp">WhatsApp</button>
-              <button class="btn btn-sm" id="btn-share-link">Link Cliente</button>
-            </div>
-            <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.78rem;color:var(--text-muted);margin-top:0.65rem;cursor:pointer;">
-              <input type="checkbox" id="chk-deduct-stock" />
-              Dar baixa automática no estoque ao salvar produto
-            </label>
           </div>
         </aside>
       </div>
