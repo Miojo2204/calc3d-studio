@@ -389,14 +389,112 @@ details.minimal-fold[open] > summary::after { content: '−'; }
 /* Linhas dinâmicas limpas */
 .dynamic-row {
   display: grid;
-  grid-template-columns: 2.2fr 0.8fr 0.85fr 0.8fr auto;
+  grid-template-columns: 2.3fr 0.78fr 0.82fr 0.78fr auto;
   gap: 0.55rem;
   align-items: end;
-  padding: 0.6rem;
+  padding: 0.65rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-input);
-  margin-bottom: 0.55rem;
+  margin-bottom: 0.6rem;
+}
+.dynamic-row.has-manual-time {
+  grid-template-columns: 2.1fr 0.72fr 0.76fr 0.76fr 0.78fr auto;
+}
+
+/* Seleção visual por cor de filamento */
+.spool-select-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.spool-color-pill {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 2px solid var(--border-strong);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.2), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.swatch-strip {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--border);
+  align-items: center;
+}
+.swatch-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.swatch-btn:hover { transform: scale(1.18); }
+.swatch-btn.active {
+  transform: scale(1.18);
+  border-color: #fff;
+  box-shadow: 0 0 0 2.5px var(--primary), 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+/* Destaque de cor na tabela de estoque */
+.stock-color-badge {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  vertical-align: middle;
+  margin-right: 0.55rem;
+  border: 2px solid var(--border-strong);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.2), 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+/* Barra de Troca Manual (sem AMS) */
+.manual-swap-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  font-size: 0.82rem;
+}
+.manual-swap-bar.visible { display: flex; }
+.manual-swap-bar.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.manual-swap-fee-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.manual-swap-fee-wrap input {
+  width: 82px;
+  padding: 0.32rem 0.5rem;
+  font-size: 0.82rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+}
+
+/* Presets de cores no modal de cadastro de filamento */
+.color-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
 }
 .extra-row {
   display: grid;

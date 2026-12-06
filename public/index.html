@@ -94,12 +94,26 @@
             </div>
           </div>
 
-          <!-- FILAMENTOS (AMS) -->
+          <!-- FILAMENTOS (AMS OU TROCA MANUAL) -->
           <div class="sheet-section">
             <div class="section-top">
               <div class="section-label"><span class="section-icon">◎</span> Filamentos</div>
               <button class="btn btn-sm btn-primary" id="btn-add-material">+ Cor</button>
             </div>
+
+            <!-- BARRA DE TROCA MANUAL (APARECE AUTOMATICAMENTE COM 2+ FILAMENTOS) -->
+            <div class="manual-swap-bar" id="manual-swap-bar">
+              <label style="display:flex;align-items:center;gap:0.45rem;font-weight:600;cursor:pointer;">
+                <input type="checkbox" id="chk-manual-swap" />
+                Troca manual (sem AMS) — tempo individual por cor
+              </label>
+              <div class="manual-swap-fee-wrap" id="manual-swap-fee-wrap" style="display:none;">
+                <label for="manual-swap-fee" style="color:var(--text-muted);font-weight:600;">Extra/troca (R$):</label>
+                <input type="number" id="manual-swap-fee" min="0" step="0.5" value="5" />
+                <span class="badge badge-amber" id="manual-swap-count-badge">1 troca</span>
+              </div>
+            </div>
+
             <div id="materials-list"></div>
           </div>
 

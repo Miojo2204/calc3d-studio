@@ -577,7 +577,19 @@ function recalculate() {
 
   const hours = Math.max(0, parseFloat(document.getElementById('time-hours').value || '0'));
   const minutes = Math.max(0, parseFloat(document.getElementById('time-minutes').value || '0'));
-  const totalPrintHours = (hours + minutes / 60) * mult;
+  const manualSwapEnabled = calcMaterials.length > 1 && Boolean(document.getElementById('chk-manual-swap')?.checked);
+  const manualSwapFee = Math.max(0, parseFloat(document.getElementById('manual-swap-fee')?.value || '0'));
+  const swapCount = manualSwapEnabled ? Math.max(0, calcMaterials.length - 1) : 0;
+  const manualSwapCost = swapCount * manualSwapFee;
+
+  // Se troca manual (sem AMS) estiver ativa e houver tempos individuais preenchidos, usa a soma deles
+  const sumMatMinutes = manualSwapEnabled
+    ? calcMaterials.reduce((a, m) => a + Math.max(0, parseFloat(m.timeMinutes) || 0), 0)
+    : 0;
+  const basePrintHours = (manualSwapEnabled && sumMatMinutes > 0)
+    ? (sumMatMinutes / 60)
+    : (hours + minutes / 60);
+  const totalPrintHours = basePrintHours * mult;
   const laborMinutes = Math.max(0, parseFloat(document.getElementById('labor-minutes').value || '0')) * mult;
 
   // Parâmetros vindos da aba Configurações e da Impressora selecionada
@@ -605,7 +617,7 @@ function recalculate() {
   const laborCost = (laborMinutes / 60) * laborRate;
   const extrasCost = calcExtras.reduce((a, ex) => a + Math.max(0, ex.qty) * Math.max(0, ex.unitCost), 0);
   const failureCost = (materialCost + energyCost + machineCost) * (failureRate / 100);
-  const totalCost = materialCost + energyCost + machineCost + laborCost + extrasCost + failureCost + overheadFixed;
+  const totalCost = materialCost + energyCost + machineCost + laborCost + extrasCost + manualSwapCost + failureCost + overheadFixed;
 
   const basePrice = pricingMode === 'markup'
     ? totalCost * (1 + profitInput / 100)
@@ -627,7 +639,7 @@ function recalculate() {
     qty, leadTime: parseInt(document.getElementById('proj-leadtime').value || '0', 10),
     notes: document.getElementById('proj-notes').value.trim(),
     totalWeightGrams, totalPrintHours, materialCost, energyCost, machineCost, laborCost,
-    extrasCost, failureCost, overheadFixed, totalCost, directTaxValue, finalDirectPrice,
+    extrasCost, manualSwapCost, swapCount, failureCost, overheadFixed, totalCost, directTaxValue, finalDirectPrice,
     unitPrice, netProfit, realMarginPct, realMarkupPct, paybackUnits, roundingMode,
     targetNetRevenue: totalCost + Math.max(0, netProfit)
   };
@@ -647,7 +659,7 @@ function renderSummary(c) {
   const d = Math.max(0.01, c.finalDirectPrice);
   const segs = [
     [c.materialCost, '#38bdf8'], [c.energyCost, '#f59e0b'], [c.machineCost, '#a855f7'],
-    [c.laborCost, '#ec4899'], [c.extrasCost + c.failureCost + c.overheadFixed + c.directTaxValue, '#64748b'],
+    [c.laborCost, '#ec4899'], [c.extrasCost + (c.manualSwapCost || 0) + c.failureCost + c.overheadFixed + c.directTaxValue, '#64748b'],
     [Math.max(0, c.netProfit), '#22c55e']
   ];
   document.getElementById('cost-bar').innerHTML = segs.map(([v, col]) => `<div style="width:${(v / d) * 100}%;background:${col};"></div>`).join('');
@@ -656,6 +668,7 @@ function renderSummary(c) {
     <li><span>Energia (${fmtNum(c.totalPrintHours, 2)}h)</span><strong>${fmtBRL(c.energyCost)}</strong></li>
     <li><span>Máquina (Deprec. + Manut.)</span><strong>${fmtBRL(c.machineCost)}</strong></li>
     <li><span>Mão de Obra</span><strong>${fmtBRL(c.laborCost)}</strong></li>
+    ${(c.manualSwapCost || 0) > 0 ? `<li><span>Troca Manual (${c.swapCount} troca${c.swapCount > 1 ? 's' : ''})</span><strong>${fmtBRL(c.manualSwapCost)}</strong></li>` : ''}
     <li><span>Extras + Risco + Fixos</span><strong>${fmtBRL(c.extrasCost + c.failureCost + c.overheadFixed)}</strong></li>
     ${c.directTaxValue > 0 ? `<li><span>Impostos</span><strong>${fmtBRL(c.directTaxValue)}</strong></li>` : ''}
     <li class="total-row"><span>Custo Total</span><span>${fmtBRL(c.totalCost)}</span></li>`;
@@ -664,55 +677,114 @@ function renderSummary(c) {
 // ============================================================================
 // RENDERIZAÇÃO DE LINHAS, TABELAS & MODAIS
 // ============================================================================
+function syncManualSwapBar() {
+  const bar = document.getElementById('manual-swap-bar');
+  const chk = document.getElementById('chk-manual-swap');
+  const feeWrap = document.getElementById('manual-swap-fee-wrap');
+  const badge = document.getElementById('manual-swap-count-badge');
+  if (!bar || !chk) return;
+  const multi = calcMaterials.length > 1;
+  bar.classList.toggle('visible', multi);
+  if (!multi) chk.checked = false;
+  const active = multi && chk.checked;
+  bar.classList.toggle('active', active);
+  if (feeWrap) feeWrap.style.display = active ? 'flex' : 'none';
+  if (badge) {
+    const swaps = Math.max(1, calcMaterials.length - 1);
+    badge.textContent = `${swaps} troca${swaps > 1 ? 's' : ''}`;
+  }
+}
+
 function renderMaterialsRows() {
+  syncManualSwapBar();
   const container = document.getElementById('materials-list');
+  const manualMode = calcMaterials.length > 1 && Boolean(document.getElementById('chk-manual-swap')?.checked);
   const formatSpoolOption = (s) => {
     const brandPart = s.brand && s.brand !== '-' ? ` • ${s.brand}` : '';
     return `${s.name}${brandPart} (${s.type})`;
   };
   const opts = (sel) => `<option value="">Selecionar filamento...</option>` + state.inventory.map(s => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(formatSpoolOption(s))}</option>`).join('');
+
   container.innerHTML = calcMaterials.map((m, idx) => {
     const sp = state.inventory.find(s => s.id === m.spoolId);
+    const activeColor = sp?.color || '#64748b';
     const isPresetPrice = Boolean(sp && Number(m.pricePerKg) === Number(sp.pricePerKg));
+    const swatchesHtml = state.inventory.map(s => `
+      <button type="button" class="swatch-btn ${s.id === m.spoolId ? 'active' : ''}" data-spool-id="${s.id}" style="background:${esc(s.color || '#64748b')};" title="${esc(formatSpoolOption(s))}" aria-label="${esc(s.name)}"></button>
+    `).join('');
+
     return `
-    <div class="dynamic-row" data-idx="${idx}">
-      <div class="field"><label>Filamento</label><select class="mat-spool">${opts(m.spoolId)}</select></div>
+    <div class="dynamic-row ${manualMode ? 'has-manual-time' : ''}" data-idx="${idx}">
+      <div class="field">
+        <label>Filamento</label>
+        <div class="spool-select-wrap">
+          <span class="spool-color-pill" style="background:${esc(activeColor)};" title="${esc(sp ? sp.name : 'Cor')}"></span>
+          <select class="mat-spool">${opts(m.spoolId)}</select>
+        </div>
+      </div>
       <div class="field"><label>R$/kg</label><input type="number" class="mat-price ${isPresetPrice ? 'is-preset' : ''}" value="${m.pricePerKg}" title="${isPresetPrice ? 'Preço da predefinição (clique para editar)' : 'Preço personalizado'}" /></div>
       <div class="field"><label>Peso (g)</label><input type="number" step="0.1" class="mat-weight" value="${m.weightGrams}" /></div>
       <div class="field"><label>Purga (g)</label><input type="number" step="0.1" class="mat-purge" value="${m.purgeGrams}" /></div>
+      ${manualMode ? `<div class="field"><label>Tempo (min)</label><input type="number" min="0" step="1" class="mat-time" value="${m.timeMinutes || 0}" placeholder="min" /></div>` : ''}
       <button class="btn btn-sm btn-danger mat-remove" ${calcMaterials.length <= 1 ? 'disabled' : ''}>✕</button>
+      ${state.inventory.length ? `<div class="swatch-strip"><span style="font-size:0.71rem;color:var(--text-muted);margin-right:2px;">Cor:</span>${swatchesHtml}</div>` : ''}
     </div>`;
   }).join('');
 
   container.querySelectorAll('.dynamic-row').forEach(row => {
     const idx = parseInt(row.dataset.idx, 10);
+    const selectEl = row.querySelector('.mat-spool');
     const priceInput = row.querySelector('.mat-price');
-    row.querySelector('.mat-spool').addEventListener('change', e => {
-      const sp = state.inventory.find(s => s.id === e.target.value);
-      calcMaterials[idx].spoolId = e.target.value;
+    const pillEl = row.querySelector('.spool-color-pill');
+
+    const applySpoolSelection = (spoolId) => {
+      const sp = state.inventory.find(s => s.id === spoolId);
+      calcMaterials[idx].spoolId = spoolId;
+      selectEl.value = spoolId;
       if (sp) {
         calcMaterials[idx].label = sp.name;
         calcMaterials[idx].pricePerKg = sp.pricePerKg;
         priceInput.value = sp.pricePerKg;
         priceInput.classList.add('is-preset');
         priceInput.title = 'Preço da predefinição (clique para editar)';
+        if (pillEl) pillEl.style.background = sp.color || '#64748b';
       } else {
         priceInput.classList.remove('is-preset');
         priceInput.title = 'Preço personalizado';
+        if (pillEl) pillEl.style.background = '#64748b';
       }
+      row.querySelectorAll('.swatch-btn').forEach(b => b.classList.toggle('active', b.dataset.spoolId === spoolId));
       recalculate();
+    };
+
+    selectEl.addEventListener('change', e => applySpoolSelection(e.target.value));
+    row.querySelectorAll('.swatch-btn').forEach(btn => {
+      btn.addEventListener('click', () => applySpoolSelection(btn.dataset.spoolId));
     });
     priceInput.addEventListener('input', e => {
       const val = parseFloat(e.target.value) || 0;
       calcMaterials[idx].pricePerKg = val;
       const sp = state.inventory.find(s => s.id === calcMaterials[idx].spoolId);
-      const matchesPreset = Boolean(sp && Number(val) === Number(sp.pricePerKg));
-      priceInput.classList.toggle('is-preset', matchesPreset);
+      priceInput.classList.toggle('is-preset', Boolean(sp && Number(val) === Number(sp.pricePerKg)));
       recalculate();
     });
     row.querySelector('.mat-weight').addEventListener('input', e => { calcMaterials[idx].weightGrams = parseFloat(e.target.value) || 0; recalculate(); });
     row.querySelector('.mat-purge').addEventListener('input', e => { calcMaterials[idx].purgeGrams = parseFloat(e.target.value) || 0; recalculate(); });
-    row.querySelector('.mat-remove').addEventListener('click', () => { if (calcMaterials.length > 1) { calcMaterials.splice(idx, 1); renderMaterialsRows(); recalculate(); } });
+    const timeEl = row.querySelector('.mat-time');
+    if (timeEl) {
+      timeEl.addEventListener('input', e => {
+        calcMaterials[idx].timeMinutes = Math.max(0, parseFloat(e.target.value) || 0);
+        const totalM = calcMaterials.reduce((a, m) => a + (parseFloat(m.timeMinutes) || 0), 0);
+        if (totalM > 0) {
+          document.getElementById('time-hours').value = Math.floor(totalM / 60);
+          document.getElementById('time-minutes').value = Math.round(totalM % 60);
+        }
+        recalculate();
+      });
+    }
+    row.querySelector('.mat-remove').addEventListener('click', () => {
+      if (calcMaterials.length > 1) { calcMaterials.splice(idx, 1); renderMaterialsRows(); recalculate(); }
+    });
   });
 }
 
@@ -770,7 +842,7 @@ function renderInventoryTable() {
     const pct = s.totalGrams > 0 ? Math.min(100, Math.max(0, (s.remainingGrams / s.totalGrams) * 100)) : 0;
     const col = pct < 20 ? 'var(--danger)' : pct < 45 ? 'var(--warning)' : 'var(--success)';
     return `<tr>
-      <td><span class="dot" style="background:${esc(s.color)};margin-right:6px;border:1px solid var(--border);"></span><strong>${esc(s.name)}</strong></td>
+      <td><span class="stock-color-badge" style="background:${esc(s.color)};"></span><strong>${esc(s.name)}</strong></td>
       <td><span class="badge badge-blue">${esc(s.type)}</span></td><td>${esc(s.brand)}</td>
       <td>${fmtBRL(s.pricePerKg)}</td><td>${fmtNum(s.remainingGrams, 0)}g / ${fmtNum(s.totalGrams, 0)}g</td>
       <td><div class="stock-bar-bg"><div class="stock-bar-fill" style="width:${pct}%;background:${col};"></div></div></td>
@@ -884,12 +956,20 @@ window.deletePrinter = (id) => {
 window.openSpoolModal = (id = null) => {
   const s = state.inventory.find(x => x.id === id) || { name: '', type: 'PLA', brand: '', color: '#38bdf8', pricePerKg: 115, totalGrams: 1000, remainingGrams: 1000 };
   const typeOpts = FILAMENT_TYPES.map(t => `<option value="${esc(t)}" ${s.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('');
+  const presetColors = ['#111827','#f8fafc','#94a3b8','#ef4444','#f97316','#eab308','#22c55e','#06b6d4','#2563eb','#8b5cf6','#ec4899','#92400e'];
+  const presetBtns = presetColors.map(col => `<button type="button" class="swatch-btn" style="background:${col};" onclick="document.getElementById('m-sp-color').value='${col}'"></button>`).join('');
   openModal(id ? 'Editar Filamento' : 'Novo Filamento', `
     <div class="form-grid">
       <div class="field" style="grid-column:span 2;"><label>Nome / Cor do Carretel</label><input id="m-sp-name" value="${esc(s.name)}" placeholder="Ex: PLA+ Azul Royal" /></div>
       <div class="field"><label>Tipo de Filamento</label><select id="m-sp-type">${typeOpts}</select></div>
       <div class="field"><label>Marca</label><input id="m-sp-brand" value="${esc(s.brand)}" placeholder="Ex: 3D Lab, Voolt3D, Bambu" /></div>
-      <div class="field"><label>Cor Visual</label><input type="color" id="m-sp-color" value="${esc(s.color)}" style="height:36px;padding:2px;" /></div>
+      <div class="field" style="grid-column:span 2;">
+        <label>Cor Visual do Filamento</label>
+        <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
+          <input type="color" id="m-sp-color" value="${esc(s.color)}" style="width:52px;height:38px;padding:2px;flex-shrink:0;" />
+          <div class="color-preset-row" style="margin:0;">${presetBtns}</div>
+        </div>
+      </div>
       <div class="field"><label>Preço (R$/kg)</label><input type="number" id="m-sp-price" value="${s.pricePerKg}" /></div>
       <div class="field"><label>Peso Total (g)</label><input type="number" id="m-sp-total" value="${s.totalGrams}" /></div>
       <div class="field"><label>Restante (g)</label><input type="number" id="m-sp-rem" value="${s.remainingGrams}" /></div>
@@ -1544,10 +1624,15 @@ async function init() {
   }));
 
   document.getElementById('btn-add-material').addEventListener('click', () => {
-    const sp = state.inventory[0] || { id: '', name: 'PLA', pricePerKg: 115 };
-    calcMaterials.push({ spoolId: sp.id, label: sp.name, pricePerKg: sp.pricePerKg, weightGrams: 20, purgeGrams: 5 });
+    const sp = state.inventory[calcMaterials.length % Math.max(1, state.inventory.length)] || state.inventory[0] || { id: '', name: 'PLA', pricePerKg: 115 };
+    calcMaterials.push({ spoolId: sp.id, label: sp.name, pricePerKg: sp.pricePerKg, weightGrams: 20, purgeGrams: 5, timeMinutes: 0 });
     renderMaterialsRows(); recalculate();
   });
+  document.getElementById('chk-manual-swap')?.addEventListener('change', () => {
+    renderMaterialsRows();
+    recalculate();
+  });
+  document.getElementById('manual-swap-fee')?.addEventListener('input', recalculate);
   document.getElementById('btn-add-extra').addEventListener('click', () => { calcExtras.push({ name: 'Extra', qty: 1, unitCost: 1 }); renderExtrasRows(); recalculate(); });
   document.getElementById('btn-reset-calc').addEventListener('click', () => {
     document.getElementById('proj-name').value = 'Peça 3D Personalizada';
