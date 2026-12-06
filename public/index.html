@@ -34,12 +34,13 @@
     </nav>
 
     <div class="topbar-actions">
-      <span class="sync-pill" id="sync-status" title="Status de sincronização com o servidor local">
+      <span class="sync-pill" id="sync-status" title="Status de sincronização">
         <span class="sync-dot"></span>
         <span id="sync-text">Conectando...</span>
       </span>
+      <button class="btn btn-sm" id="btn-account-modal" title="Gerenciar conta e sincronização com GitHub">Conta: Padrão</button>
       <button class="btn btn-sm btn-primary" id="btn-install-pwa" style="display:none;">Instalar App</button>
-      <button class="btn btn-sm" id="btn-sync-now" title="Recarregar parâmetros do servidor">Sincronizar</button>
+      <button class="btn btn-sm" id="btn-sync-now" title="Sincronizar parâmetros agora">Sincronizar</button>
       <button class="btn btn-sm" id="btn-theme">Tema</button>
     </div>
   </header>
@@ -494,6 +495,99 @@
 </div>
 
 <div id="toast"></div>
+
+<!-- MODAL DE CONTA & SINCRONIZAÇÃO COM REPOSITÓRIO GITHUB -->
+<div class="modal-backdrop" id="account-modal-backdrop">
+  <div class="modal" style="max-width:620px;">
+    <div class="card-header">
+      <div class="card-title">Conta &amp; Sincronização no Repositório</div>
+      <button class="btn btn-sm" id="account-modal-close">Fechar</button>
+    </div>
+
+    <!-- BLOCO 1: CONTA ATUAL / LOGIN / CADASTRO -->
+    <div id="account-logged-in-box" style="display:none;margin-bottom:1rem;padding:0.85rem;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-input);">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+        <div>
+          <div style="font-weight:700;font-size:0.95rem;" id="acc-display-name">Meu Estúdio</div>
+          <div class="help-text" style="margin:0;">Conectado como <strong id="acc-username">@usuario</strong></div>
+        </div>
+        <button class="btn btn-sm btn-danger" id="btn-logout">Sair da Conta</button>
+      </div>
+    </div>
+
+    <div id="account-auth-box" style="margin-bottom:1.1rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.7rem;">
+        <span style="font-size:0.85rem;font-weight:700;">Acessar ou Criar Conta</span>
+        <div class="segmented" id="auth-mode-toggle">
+          <button type="button" data-auth="login" class="active">Entrar</button>
+          <button type="button" data-auth="register">Criar Conta</button>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="field" id="auth-display-field" style="display:none;grid-column:span 2;">
+          <label>Nome do Estúdio / Marca</label>
+          <input type="text" id="auth-display-name" placeholder="Ex: Estúdio 3D do João" />
+        </div>
+        <div class="field">
+          <label>Usuário</label>
+          <input type="text" id="auth-username" placeholder="ex: miojo2204" autocomplete="username" />
+        </div>
+        <div class="field">
+          <label>Senha</label>
+          <input type="password" id="auth-password" placeholder="••••••" autocomplete="current-password" />
+        </div>
+      </div>
+      <div class="btn-group" style="margin-top:0.75rem;">
+        <button class="btn btn-primary btn-sm" id="btn-auth-submit">Entrar na Conta</button>
+        <span class="help-text" id="auth-feedback" style="align-self:center;margin:0;"></span>
+      </div>
+    </div>
+
+    <!-- BLOCO 2: SINCRONIZAÇÃO COM REPOSITÓRIO GITHUB -->
+    <div style="padding-top:0.95rem;border-top:1px solid var(--border);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem;flex-wrap:wrap;gap:0.4rem;">
+        <div style="font-size:0.9rem;font-weight:700;">Sincronização na Nuvem (Repositório GitHub)</div>
+        <span class="badge badge-green" id="gh-sync-badge">Leitura Ativa</span>
+      </div>
+      <p class="help-text" style="margin-bottom:0.8rem;">
+        Ao abrir o app em qualquer celular ou PC, ele baixa automaticamente seu estoque, impressoras e configurações do repositório. Para <strong>salvar alterações direto no GitHub</strong>, informe um Token (salvo apenas no seu navegador).
+      </p>
+
+      <div class="form-grid">
+        <div class="field">
+          <label>Repositório (usuario/repo)</label>
+          <input type="text" id="gh-repo" value="Miojo2204/calc3d-studio" />
+        </div>
+        <div class="field">
+          <label>Branch</label>
+          <input type="text" id="gh-branch" value="main" />
+        </div>
+        <div class="field" style="grid-column:span 2;">
+          <label>Caminho do arquivo JSON no repositório</label>
+          <input type="text" id="gh-path" value="data/params.json" placeholder="data/params.json ou data/accounts/seu-usuario.json" />
+        </div>
+        <div class="field" style="grid-column:span 2;">
+          <label>GitHub Token (PAT — opcional, necessário apenas para salvar no repositório)</label>
+          <input type="password" id="gh-token" placeholder="github_pat_... (salvo só no seu navegador)" />
+          <div class="help-text">
+            Crie um Fine-grained Token em <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" style="color:var(--primary);">github.com/settings/personal-access-tokens/new</a> com permissão <strong>Contents: Read and write</strong> neste repositório.
+          </div>
+        </div>
+      </div>
+
+      <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.8rem;color:var(--text-muted);margin:0.7rem 0;cursor:pointer;">
+        <input type="checkbox" id="gh-auto-push" checked />
+        Salvar automaticamente no repositório GitHub sempre que eu editar estoque/ajustes
+      </label>
+
+      <div class="btn-group">
+        <button class="btn btn-sm" id="btn-gh-save-cfg">Salvar Config. GitHub</button>
+        <button class="btn btn-sm" id="btn-gh-pull">Baixar do GitHub</button>
+        <button class="btn btn-sm btn-primary" id="btn-gh-push">Salvar no GitHub Agora</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <script src="/app.js"></script>
 </body>

@@ -1,0 +1,90 @@
+===============================================================================
+CALC3D STUDIO — RESUMO DO PROJETO E DA CONVERSA DE DESENVOLVIMENTO
+Data: 06/12/2026
+===============================================================================
+
+1. LINKS OFICIAIS DO PROJETO
+-------------------------------------------------------------------------------
+- App Online (Link público para compartilhar):
+  https://miojo2204.github.io/calc3d-studio/
+
+- Repositório GitHub (código-fonte completo):
+  https://github.com/Miojo2204/calc3d-studio
+
+- Acesso Local (quando rodar o servidor no PC):
+  * No PC:      http://localhost:3030
+  * No Celular: http://192.168.0.183:3030 (mesma rede Wi-Fi)
+  * API JSON:   http://localhost:3030/api/params
+
+
+2. ONDE ESTÃO OS ARQUIVOS NO COMPUTADOR
+-------------------------------------------------------------------------------
+- Pasta organizada em Downloads:
+  C:\Users\ederg\Downloads\projetos 3d\desenvolvimento\Calc3D-Studio\
+
+- Pasta de trabalho local (workspace):
+  C:\Users\ederg\calc3d-app\
+
+- Skills de UX/UI e Diagramação instaladas no Antigravity:
+  C:\Users\ederg\.agents\skills\
+    * frontend-design\SKILL.md         (Anthropic - design autoral)
+    * landing-page-design\SKILL.md     (Elaya Design - landing pages)
+    * web-design-guidelines\SKILL.md   (Vercel - boas práticas web)
+    * app-layout-diagramming\SKILL.md  (Diagramação e edição do app)
+
+
+3. FUNCIONALIDADES IMPLEMENTADAS NO CALC3D STUDIO
+-------------------------------------------------------------------------------
+- Importação nativa de arquivos fatiados (.3MF e .GCODE):
+  * Compatível com Bambu Studio, OrcaSlicer, PrusaSlicer e Cura.
+  * Lê tempo de impressão, múltiplos filamentos (AMS), purga e miniatura
+    direto no navegador (sem bibliotecas externas).
+
+- Calculadora limpa (apenas campos usados com frequência):
+  * Produto, Impressora, Quantidade, Modo de Quantidade e Prazo.
+  * Seleção de Filamentos FDM via dropdown ("Nome • Marca (Tipo)") sem
+    repetir preço no nome; campo R$/kg com opacidade reduzida quando usa
+    predefinição, mas 100% editável.
+  * Tempo de Impressão (Horas, Minutos e Mão de Obra em minutos).
+  * Itens Extras dinâmicos (embalagem, ímãs, parafusos, etc.).
+  * "Lucro Desejado (%)" (e alternador para Margem Real %) com sliders
+    táteis grandes para uso confortável no celular.
+  * Desconto (%) com slider e opção "Arredondar Preço Final" no final.
+
+- Resumo Financeiro e Marketplaces:
+  * Fórmula correta de Gross-up para Shopee, Mercado Livre Clássico/Premium,
+    Elo7 e Pix: (Alvo + TaxaFixa + Frete) / (1 - Taxas%).
+  * Payback da impressora, custo total, lucro líquido e barra visual de custos.
+
+- Finalização & Editor de PDF personalizado:
+  * Nome do Cliente preenchido apenas na finalização.
+  * Upload de Foto do Produto para aparecer no PDF (ou miniatura do .3MF).
+  * Logo do Estúdio, Título do Documento e Cor de Destaque editáveis.
+  * Checkboxes para escolher exatamente o que entra no PDF (Logo, Foto,
+    Cliente, Prazo, Pix, Valor Unitário, Observações, Termos e Ficha Interna).
+  * Exportação também por WhatsApp, Link do Cliente, HTML e CSV (Excel PT-BR).
+
+- Gestão e Configurações:
+  * Aba "Produtos" (catálogo de produtos salvos com busca e reabertura).
+  * Aba "Filamentos" (estoque com seleção dos principais filamentos FDM/SLA).
+  * Aba "Impressoras" (perfis FDM e SLA com depreciação/h e manutenção/h).
+  * Aba "Marketplaces" (canais 100% editáveis).
+  * Aba "Configurações" (Energia R$/kWh, Hora Técnica R$/h, Risco de Falha %,
+    Custo Fixo, Imposto Direto, dados do estúdio e Backup/Restauração JSON).
+  * Aba "Parâmetros & API" (editor JSON ao vivo + endpoints REST).
+
+
+4. COMO RODAR E ATUALIZAR NO DIA A DIA
+-------------------------------------------------------------------------------
+- Para abrir o App localmente (PC + Celular):
+  Dê duplo clique em: iniciar-app.bat
+
+- Para gerar novamente o protótipo compartilhável (HTML único + ZIP + dist):
+  Rode no terminal: python build_prototype.py
+
+- Para enviar atualizações para o GitHub (e atualizar o site online):
+  git add .
+  git commit -m "descricao da melhoria"
+  git push
+
+===============================================================================

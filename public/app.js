@@ -3,6 +3,61 @@
    ============================================================================ */
 
 const LOCAL_CACHE_KEY = 'calc3d_pwa_cache_v2';
+const AUTH_SESSION_KEY = 'calc3d_auth_session_v1';
+const LOCAL_USERS_KEY = 'calc3d_local_users_v1';
+const GH_SYNC_KEY = 'calc3d_gh_sync_v1';
+const DEFAULT_GH_CONFIG = {
+  repo: 'Miojo2204/calc3d-studio',
+  branch: 'main',
+  path: 'data/params.json',
+  token: '',
+  autoPush: true
+};
+
+let authSession = loadAuthSession();
+let ghConfig = loadGhConfig();
+let authModalMode = 'login';
+let ghPushDebounceTimer = null;
+let serverAvailable = false;
+
+function loadAuthSession() {
+  try { return JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || 'null'); } catch { return null; }
+}
+function saveAuthSession(sess) {
+  authSession = sess;
+  if (sess) localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(sess));
+  else localStorage.removeItem(AUTH_SESSION_KEY);
+}
+function loadGhConfig() {
+  try { return { ...DEFAULT_GH_CONFIG, ...JSON.parse(localStorage.getItem(GH_SYNC_KEY) || '{}') }; } catch { return { ...DEFAULT_GH_CONFIG }; }
+}
+function saveGhConfig(cfg) {
+  ghConfig = { ...DEFAULT_GH_CONFIG, ...cfg };
+  localStorage.setItem(GH_SYNC_KEY, JSON.stringify(ghConfig));
+}
+function getActiveCacheKey() {
+  return authSession && authSession.username ? `calc3d_account_${authSession.username}` : LOCAL_CACHE_KEY;
+}
+function getAuthHeaders() {
+  const h = { 'Content-Type': 'application/json' };
+  if (authSession && authSession.token) h['Authorization'] = `Bearer ${authSession.token}`;
+  return h;
+}
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function utf8ToBase64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin);
+}
+function base64ToUtf8(b64) {
+  const bin = atob(b64.replace(/\s/g, ''));
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
 
 // Lista completa de filamentos FDM (e resinas SLA) para seleção em dropdown
 const FILAMENT_TYPES = [
@@ -125,46 +180,144 @@ function mergeState(raw) {
 
 function loadLocalCache() {
   try {
-    const raw = localStorage.getItem(LOCAL_CACHE_KEY);
+    const raw = localStorage.getItem(getActiveCacheKey());
     return raw ? mergeState(JSON.parse(raw)) : structuredClone(FALLBACK_STATE);
   } catch {
     return structuredClone(FALLBACK_STATE);
   }
 }
 
+async function pullFromGitHub(silent = false) {
+  if (!ghConfig.repo || !ghConfig.path) return false;
+  try {
+    setSyncStatus('saving', 'Baixando GitHub...');
+    let data = null;
+    if (ghConfig.token) {
+      const url = `https://api.github.com/repos/${ghConfig.repo}/contents/${ghConfig.path}?ref=${encodeURIComponent(ghConfig.branch)}`;
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${ghConfig.token}`, Accept: 'application/vnd.github+json' },
+        cache: 'no-store'
+      });
+      if (!res.ok) throw new Error('GitHub HTTP ' + res.status);
+      const json = await res.json();
+      data = JSON.parse(base64ToUtf8(json.content));
+    } else {
+      const rawUrl = `https://raw.githubusercontent.com/${ghConfig.repo}/${ghConfig.branch}/${ghConfig.path}?t=${Date.now()}`;
+      const res = await fetch(rawUrl, { cache: 'no-store' });
+      if (!res.ok) throw new Error('GitHub Raw HTTP ' + res.status);
+      data = await res.json();
+    }
+    state = mergeState(data);
+    localStorage.setItem(getActiveCacheKey(), JSON.stringify(state));
+    setSyncStatus('online', 'GitHub ✓');
+    if (!silent) showToast('Dados baixados do repositório GitHub!');
+    return true;
+  } catch (err) {
+    if (!silent) showToast('Não foi possível baixar do GitHub: ' + err.message);
+    return false;
+  }
+}
+
+async function pushToGitHub(silent = false) {
+  if (!ghConfig.token) {
+    if (!silent) showToast('Informe seu GitHub Token na janela de Conta para salvar no repositório.');
+    return false;
+  }
+  try {
+    setSyncStatus('saving', 'Salvando GitHub...');
+    const apiUrl = `https://api.github.com/repos/${ghConfig.repo}/contents/${ghConfig.path}`;
+    let sha = undefined;
+    const check = await fetch(`${apiUrl}?ref=${encodeURIComponent(ghConfig.branch)}`, {
+      headers: { Authorization: `Bearer ${ghConfig.token}`, Accept: 'application/vnd.github+json' },
+      cache: 'no-store'
+    });
+    if (check.ok) {
+      const existing = await check.json();
+      sha = existing.sha;
+    }
+    const contentB64 = utf8ToBase64(JSON.stringify(state, null, 2));
+    const who = authSession?.username || 'padrao';
+    const putRes = await fetch(apiUrl, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${ghConfig.token}`,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        message: `Sync Calc3D Studio (${who})`,
+        content: contentB64,
+        branch: ghConfig.branch,
+        ...(sha ? { sha } : {})
+      })
+    });
+    if (!putRes.ok) {
+      const errBody = await putRes.json().catch(() => ({}));
+      throw new Error(errBody.message || 'HTTP ' + putRes.status);
+    }
+    setSyncStatus('online', 'Salvo no GitHub ✓');
+    if (!silent) showToast('Alterações salvas no repositório GitHub!');
+    return true;
+  } catch (err) {
+    setSyncStatus('offline', 'Erro GitHub');
+    if (!silent) showToast('Erro ao salvar no GitHub: ' + err.message);
+    return false;
+  }
+}
+
 async function fetchStateFromServer(silent = false) {
   try {
     setSyncStatus('saving', 'Sincronizando...');
-    const res = await fetch('/api/state', { cache: 'no-store' });
+    const res = await fetch('/api/state', { headers: getAuthHeaders(), cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
+    serverAvailable = true;
     state = mergeState(await res.json());
-    localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(state));
+    localStorage.setItem(getActiveCacheKey(), JSON.stringify(state));
     setSyncStatus('online', 'Sincronizado');
     if (!silent) showToast('Parâmetros sincronizados com o servidor!');
     return true;
   } catch {
+    serverAvailable = false;
+    // Fallback automático: baixar do repositório GitHub público!
+    const okGh = await pullFromGitHub(true);
+    if (okGh) {
+      if (!silent) showToast('Sincronizado com o repositório GitHub!');
+      return true;
+    }
     setSyncStatus('offline', 'Modo Offline');
-    if (!silent) showToast('Servidor indisponível — usando cache local.');
+    if (!silent) showToast('Usando dados salvos localmente.');
     return false;
   }
 }
 
 function saveState() {
-  localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(state));
+  localStorage.setItem(getActiveCacheKey(), JSON.stringify(state));
   refreshRawParamsEditor();
   clearTimeout(saveDebounceTimer);
   setSyncStatus('saving', 'Salvando...');
   saveDebounceTimer = setTimeout(async () => {
-    try {
-      const res = await fetch('/api/state', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(state)
-      });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      setSyncStatus('online', 'Sincronizado');
-    } catch {
-      setSyncStatus('offline', 'Salvo localmente');
+    let syncedLocal = false;
+    if (serverAvailable || location.hostname === 'localhost' || location.hostname.startsWith('192.168.')) {
+      try {
+        const res = await fetch('/api/state', {
+          method: 'PUT',
+          headers: getAuthHeaders(),
+          body: JSON.stringify(state)
+        });
+        if (res.ok) {
+          serverAvailable = true;
+          syncedLocal = true;
+          setSyncStatus('online', 'Sincronizado');
+        }
+      } catch {
+        serverAvailable = false;
+      }
+    }
+    if (ghConfig.token && ghConfig.autoPush) {
+      clearTimeout(ghPushDebounceTimer);
+      ghPushDebounceTimer = setTimeout(() => pushToGitHub(true), 1200);
+    } else if (!syncedLocal) {
+      setSyncStatus('online', 'Salvo no navegador');
     }
   }, 250);
 }
@@ -1027,6 +1180,124 @@ function hydrateAllUI() {
   recalculate();
 }
 
+// ============================================================================
+// SISTEMA DE CONTAS (LOGIN / CADASTRO / SAIR) & MODAL GITHUB SYNC
+// ============================================================================
+function updateAccountUI() {
+  const btn = document.getElementById('btn-account-modal');
+  const loggedBox = document.getElementById('account-logged-in-box');
+  const authBox = document.getElementById('account-auth-box');
+  if (authSession && authSession.username) {
+    if (btn) btn.textContent = `Conta: @${authSession.username}`;
+    if (loggedBox) {
+      loggedBox.style.display = 'block';
+      document.getElementById('acc-display-name').textContent = authSession.displayName || authSession.username;
+      document.getElementById('acc-username').textContent = '@' + authSession.username;
+    }
+    if (authBox) authBox.style.display = 'none';
+  } else {
+    if (btn) btn.textContent = 'Entrar / Conta';
+    if (loggedBox) loggedBox.style.display = 'none';
+    if (authBox) authBox.style.display = 'block';
+  }
+
+  const badge = document.getElementById('gh-sync-badge');
+  if (badge) {
+    badge.textContent = ghConfig.token ? 'Leitura + Escrita Ativa' : 'Leitura Pública Ativa';
+  }
+}
+
+function openAccountModal() {
+  updateAccountUI();
+  document.getElementById('gh-repo').value = ghConfig.repo;
+  document.getElementById('gh-branch').value = ghConfig.branch;
+  document.getElementById('gh-path').value = ghConfig.path;
+  document.getElementById('gh-token').value = ghConfig.token;
+  document.getElementById('gh-auto-push').checked = !!ghConfig.autoPush;
+  document.getElementById('auth-feedback').textContent = '';
+  document.getElementById('account-modal-backdrop').classList.add('open');
+}
+
+function closeAccountModal() {
+  document.getElementById('account-modal-backdrop').classList.remove('open');
+}
+
+async function handleAuthSubmit() {
+  const username = (document.getElementById('auth-username').value || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  const password = document.getElementById('auth-password').value || '';
+  const displayName = (document.getElementById('auth-display-name').value || '').trim() || username;
+  const fb = document.getElementById('auth-feedback');
+
+  if (username.length < 3 || password.length < 4) {
+    fb.textContent = 'Usuário (mín. 3 letras) e senha (mín. 4 caracteres).';
+    return;
+  }
+
+  // 1. Tenta autenticar no servidor local primeiro (se disponível)
+  if (serverAvailable) {
+    try {
+      const endpoint = authModalMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password, displayName })
+      });
+      const data = await res.json();
+      if (!res.ok) { fb.textContent = data.error || 'Erro ao autenticar.'; return; }
+      saveAuthSession({ username: data.user.username, displayName: data.user.displayName, token: data.token });
+      await fetchStateFromServer(true);
+      hydrateAllUI();
+      updateAccountUI();
+      closeAccountModal();
+      showToast(`Bem-vindo, ${data.user.displayName}!`);
+      return;
+    } catch {
+      serverAvailable = false;
+    }
+  }
+
+  // 2. Fallback: Contas locais no navegador (GitHub Pages / PWA offline) com hash SHA-256
+  const users = JSON.parse(localStorage.getItem(LOCAL_USERS_KEY) || '{}');
+  const pwHash = await sha256Hex(`${username}:${password}:calc3d`);
+
+  if (authModalMode === 'register') {
+    if (users[username]) { fb.textContent = 'Este usuário já existe neste navegador.'; return; }
+    users[username] = { username, displayName, hash: pwHash };
+    localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(users));
+    saveAuthSession({ username, displayName, token: '' });
+    // Configura caminho de conta no GitHub se usuário quiser sincronizar separado
+    state = loadLocalCache();
+    state.settings.brand = displayName;
+    saveState();
+    hydrateAllUI();
+    updateAccountUI();
+    closeAccountModal();
+    showToast(`Conta @${username} criada!`);
+  } else {
+    const u = users[username];
+    if (!u || u.hash !== pwHash) { fb.textContent = 'Usuário ou senha incorretos.'; return; }
+    saveAuthSession({ username: u.username, displayName: u.displayName, token: '' });
+    state = loadLocalCache();
+    await pullFromGitHub(true);
+    hydrateAllUI();
+    updateAccountUI();
+    closeAccountModal();
+    showToast(`Conectado como @${u.username}!`);
+  }
+}
+
+async function handleLogout() {
+  if (serverAvailable && authSession?.token) {
+    fetch('/api/auth/logout', { method: 'POST', headers: getAuthHeaders() }).catch(() => {});
+  }
+  saveAuthSession(null);
+  state = loadLocalCache();
+  await fetchStateFromServer(true);
+  hydrateAllUI();
+  updateAccountUI();
+  showToast('Você saiu da conta.');
+}
+
 async function init() {
   if (checkClientQuoteHash()) return;
 
@@ -1266,6 +1537,54 @@ async function init() {
   document.getElementById('input-backup-import').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     try { state = mergeState(JSON.parse(await f.text())); saveState(); hydrateAllUI(); showToast('Backup restaurado!'); } catch (err) { showToast('Erro: ' + err.message); }
+  });
+
+  // Contas & Sincronização GitHub
+  updateAccountUI();
+  document.getElementById('btn-account-modal').addEventListener('click', openAccountModal);
+  document.getElementById('account-modal-close').addEventListener('click', closeAccountModal);
+  document.getElementById('account-modal-backdrop').addEventListener('click', e => { if (e.target.id === 'account-modal-backdrop') closeAccountModal(); });
+
+  document.querySelectorAll('#auth-mode-toggle button').forEach(b => b.addEventListener('click', () => {
+    authModalMode = b.dataset.auth;
+    document.querySelectorAll('#auth-mode-toggle button').forEach(x => x.classList.toggle('active', x.dataset.auth === authModalMode));
+    document.getElementById('auth-display-field').style.display = authModalMode === 'register' ? 'flex' : 'none';
+    document.getElementById('btn-auth-submit').textContent = authModalMode === 'register' ? 'Criar Minha Conta' : 'Entrar na Conta';
+    document.getElementById('auth-feedback').textContent = '';
+  }));
+  document.getElementById('btn-auth-submit').addEventListener('click', handleAuthSubmit);
+  document.getElementById('btn-logout').addEventListener('click', handleLogout);
+
+  document.getElementById('btn-gh-save-cfg').addEventListener('click', () => {
+    saveGhConfig({
+      repo: document.getElementById('gh-repo').value.trim() || DEFAULT_GH_CONFIG.repo,
+      branch: document.getElementById('gh-branch').value.trim() || 'main',
+      path: document.getElementById('gh-path').value.trim() || 'data/params.json',
+      token: document.getElementById('gh-token').value.trim(),
+      autoPush: document.getElementById('gh-auto-push').checked
+    });
+    updateAccountUI();
+    showToast('Configurações do GitHub salvas!');
+  });
+  document.getElementById('btn-gh-pull').addEventListener('click', async () => {
+    saveGhConfig({
+      repo: document.getElementById('gh-repo').value.trim() || DEFAULT_GH_CONFIG.repo,
+      branch: document.getElementById('gh-branch').value.trim() || 'main',
+      path: document.getElementById('gh-path').value.trim() || 'data/params.json',
+      token: document.getElementById('gh-token').value.trim(),
+      autoPush: document.getElementById('gh-auto-push').checked
+    });
+    if (await pullFromGitHub(false)) hydrateAllUI();
+  });
+  document.getElementById('btn-gh-push').addEventListener('click', async () => {
+    saveGhConfig({
+      repo: document.getElementById('gh-repo').value.trim() || DEFAULT_GH_CONFIG.repo,
+      branch: document.getElementById('gh-branch').value.trim() || 'main',
+      path: document.getElementById('gh-path').value.trim() || 'data/params.json',
+      token: document.getElementById('gh-token').value.trim(),
+      autoPush: document.getElementById('gh-auto-push').checked
+    });
+    await pushToGitHub(false);
   });
 }
 

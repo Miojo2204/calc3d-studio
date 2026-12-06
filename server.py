@@ -1,14 +1,17 @@
 """
-Calc3D Studio — Servidor Local & API REST (Python 3 Puro, Zero Dependências)
+Calc3D Studio — Servidor Local & API REST com Sistema de Contas (Python 3 Puro)
 
-Serve o PWA instalável (pasta /public) e expõe endpoints REST para ler, editar
-e sincronizar todos os parâmetros (impressoras, estoque, canais, ajustes e histórico)
-em tempo real entre PC e celular na mesma rede Wi-Fi.
+- Suporta múltiplas contas com senha protegida por hash PBKDF2-SHA256
+- Cada conta tem seu arquivo isolado em data/accounts/<usuario>.json
+- Mantém data/params.json como conta padrão / compatibilidade total
 """
 
+import hashlib
 import json
 import mimetypes
 import os
+import re
+import secrets
 import socket
 import time
 from datetime import datetime, timezone
@@ -21,26 +24,66 @@ BASE_DIR = Path(__file__).resolve().parent
 PUBLIC_DIR = BASE_DIR / "public"
 DATA_DIR = BASE_DIR / "data"
 DATA_FILE = DATA_DIR / "params.json"
+ACCOUNTS_DIR = DATA_DIR / "accounts"
+USERS_FILE = DATA_DIR / "users.json"
+
+SESSIONS = {}  # token -> username
 
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 mimetypes.add_type("application/javascript", ".js")
 mimetypes.add_type("image/svg+xml", ".svg")
 
 
-def read_data() -> dict:
-    if not DATA_FILE.exists():
+def sanitize_username(u: str) -> str:
+    return re.sub(r"[^a-z0-9_-]", "", (u or "").strip().lower())[:32]
+
+
+def hash_password(password: str, salt: str) -> str:
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000)
+    return dk.hex()
+
+
+def read_users() -> dict:
+    if not USERS_FILE.exists():
+        return {}
+    try:
+        return json.loads(USERS_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def write_users(users: dict) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = USERS_FILE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(users, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(USERS_FILE)
+
+
+def get_data_file(username: str | None) -> Path:
+    if username:
+        ACCOUNTS_DIR.mkdir(parents=True, exist_ok=True)
+        return ACCOUNTS_DIR / f"{username}.json"
+    return DATA_FILE
+
+
+def read_data(username: str | None = None) -> dict:
+    target = get_data_file(username)
+    if not target.exists():
+        if DATA_FILE.exists():
+            return json.loads(DATA_FILE.read_text(encoding="utf-8"))
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         empty = {"theme": "dark", "settings": {}, "printers": [], "inventory": [], "channels": [], "history": []}
-        DATA_FILE.write_text(json.dumps(empty, indent=2, ensure_ascii=False), encoding="utf-8")
+        target.write_text(json.dumps(empty, indent=2, ensure_ascii=False), encoding="utf-8")
         return empty
-    return json.loads(DATA_FILE.read_text(encoding="utf-8"))
+    return json.loads(target.read_text(encoding="utf-8"))
 
 
-def write_data(data: dict) -> None:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = DATA_FILE.with_suffix(".json.tmp")
+def write_data(data: dict, username: str | None = None) -> None:
+    target = get_data_file(username)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(DATA_FILE)
+    tmp.replace(target)
 
 
 def calculate_via_api(inp: dict, state: dict) -> dict:
@@ -129,7 +172,7 @@ class Calc3DHandler(BaseHTTPRequestHandler):
     def _send_cors_headers(self):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
 
     def _send_json(self, code: int, payload):
         body = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
@@ -149,6 +192,13 @@ class Calc3DHandler(BaseHTTPRequestHandler):
             raise ValueError("Payload muito grande")
         raw = self.rfile.read(length).decode("utf-8")
         return json.loads(raw)
+
+    def _current_user(self) -> str | None:
+        auth = self.headers.get("Authorization", "")
+        if auth.startswith("Bearer "):
+            tok = auth[7:].strip()
+            return SESSIONS.get(tok)
+        return None
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -174,15 +224,70 @@ class Calc3DHandler(BaseHTTPRequestHandler):
         return self._handle_api("DELETE", urlparse(self.path).path)
 
     def _handle_api(self, method: str, path: str):
-        parts = [p for p in path.split("/") if p]  # ['api', resource, id?]
+        parts = [p for p in path.split("/") if p]
         resource = parts[1] if len(parts) > 1 else ""
         item_id = parts[2] if len(parts) > 2 else None
 
         try:
-            state = read_data()
+            # --- AUTENTICAÇÃO / CONTAS ---
+            if resource == "auth":
+                if item_id == "register" and method == "POST":
+                    body = self._read_json()
+                    username = sanitize_username(body.get("username", ""))
+                    password = str(body.get("password", ""))
+                    display_name = str(body.get("displayName", "")).strip() or username
+                    if len(username) < 3 or len(password) < 4:
+                        return self._send_json(400, {"error": "Usuário (mín. 3 letras) e senha (mín. 4 caracteres) são obrigatórios."})
+                    users = read_users()
+                    if username in users:
+                        return self._send_json(409, {"error": "Este usuário já existe."})
+                    salt = secrets.token_hex(16)
+                    users[username] = {
+                        "username": username,
+                        "displayName": display_name,
+                        "salt": salt,
+                        "hash": hash_password(password, salt),
+                        "createdAt": datetime.now(timezone.utc).isoformat(),
+                    }
+                    write_users(users)
+                    # Inicializa dados da conta a partir de params.json
+                    initial_state = read_data(None)
+                    initial_state.setdefault("settings", {})["brand"] = display_name
+                    write_data(initial_state, username)
+                    token = secrets.token_urlsafe(32)
+                    SESSIONS[token] = username
+                    return self._send_json(201, {"token": token, "user": {"username": username, "displayName": display_name}})
+
+                if item_id == "login" and method == "POST":
+                    body = self._read_json()
+                    username = sanitize_username(body.get("username", ""))
+                    password = str(body.get("password", ""))
+                    users = read_users()
+                    u = users.get(username)
+                    if not u or hash_password(password, u["salt"]) != u["hash"]:
+                        return self._send_json(401, {"error": "Usuário ou senha incorretos."})
+                    token = secrets.token_urlsafe(32)
+                    SESSIONS[token] = username
+                    return self._send_json(200, {"token": token, "user": {"username": username, "displayName": u.get("displayName", username)}})
+
+                if item_id == "me" and method == "GET":
+                    username = self._current_user()
+                    if not username:
+                        return self._send_json(200, {"authenticated": False, "user": None})
+                    u = read_users().get(username, {})
+                    return self._send_json(200, {"authenticated": True, "user": {"username": username, "displayName": u.get("displayName", username)}})
+
+                if item_id == "logout" and method == "POST":
+                    auth = self.headers.get("Authorization", "")
+                    if auth.startswith("Bearer "):
+                        SESSIONS.pop(auth[7:].strip(), None)
+                    return self._send_json(200, {"ok": True})
+
+            username = self._current_user()
+            state = read_data(username)
 
             if resource == "health" and method == "GET":
-                return self._send_json(200, {"ok": True, "time": datetime.now(timezone.utc).isoformat(), "file": str(DATA_FILE)})
+                return self._send_json(200, {"ok": True, "user": username, "time": datetime.now(timezone.utc).isoformat(), "file": str(get_data_file(username))})
 
             if resource == "state":
                 if method == "GET":
@@ -191,8 +296,8 @@ class Calc3DHandler(BaseHTTPRequestHandler):
                     body = self._read_json()
                     if not isinstance(body, dict):
                         return self._send_json(400, {"error": "Estado inválido"})
-                    write_data(body)
-                    return self._send_json(200, {"ok": True, "savedAt": datetime.now(timezone.utc).isoformat()})
+                    write_data(body, username)
+                    return self._send_json(200, {"ok": True, "user": username, "savedAt": datetime.now(timezone.utc).isoformat()})
 
             if resource == "params" and method == "GET":
                 return self._send_json(200, {
@@ -208,7 +313,7 @@ class Calc3DHandler(BaseHTTPRequestHandler):
                 if method in ("PATCH", "PUT"):
                     patch = self._read_json()
                     state["settings"] = {**state.get("settings", {}), **patch}
-                    write_data(state)
+                    write_data(state, username)
                     return self._send_json(200, state["settings"])
 
             if resource == "calculate" and method == "POST":
@@ -231,7 +336,7 @@ class Calc3DHandler(BaseHTTPRequestHandler):
                     else:
                         items.append(item)
                     state[resource] = items
-                    write_data(state)
+                    write_data(state, username)
                     return self._send_json(201, item)
                 if method in ("PUT", "PATCH") and item_id:
                     patch = self._read_json()
@@ -239,7 +344,7 @@ class Calc3DHandler(BaseHTTPRequestHandler):
                         if x.get("id") == item_id:
                             items[idx] = {**x, **patch, "id": item_id}
                             state[resource] = items
-                            write_data(state)
+                            write_data(state, username)
                             return self._send_json(200, items[idx])
                     return self._send_json(404, {"error": "Item não encontrado"})
                 if method == "DELETE" and item_id:
@@ -247,7 +352,7 @@ class Calc3DHandler(BaseHTTPRequestHandler):
                     if len(new_items) == len(items):
                         return self._send_json(404, {"error": "Item não encontrado"})
                     state[resource] = new_items
-                    write_data(state)
+                    write_data(state, username)
                     return self._send_json(200, {"ok": True, "deletedId": item_id})
 
             return self._send_json(404, {"error": "Endpoint não encontrado"})
@@ -283,7 +388,7 @@ def main():
     ip = get_local_ip()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Calc3DHandler)
     print("====================================================")
-    print("  Calc3D Studio App + API REST rodando! (Python 3)")
+    print("  Calc3D Studio App + Contas + API REST (Python 3)")
     print("====================================================")
     print(f"  No PC:      http://localhost:{PORT}")
     print(f"  No Celular: http://{ip}:{PORT}")
