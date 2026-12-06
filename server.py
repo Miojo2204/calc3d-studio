@@ -1,0 +1,301 @@
+"""
+Calc3D Studio — Servidor Local & API REST (Python 3 Puro, Zero Dependências)
+
+Serve o PWA instalável (pasta /public) e expõe endpoints REST para ler, editar
+e sincronizar todos os parâmetros (impressoras, estoque, canais, ajustes e histórico)
+em tempo real entre PC e celular na mesma rede Wi-Fi.
+"""
+
+import json
+import mimetypes
+import os
+import socket
+import time
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+PORT = int(os.environ.get("PORT", "3030"))
+BASE_DIR = Path(__file__).resolve().parent
+PUBLIC_DIR = BASE_DIR / "public"
+DATA_DIR = BASE_DIR / "data"
+DATA_FILE = DATA_DIR / "params.json"
+
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+mimetypes.add_type("application/javascript", ".js")
+mimetypes.add_type("image/svg+xml", ".svg")
+
+
+def read_data() -> dict:
+    if not DATA_FILE.exists():
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        empty = {"theme": "dark", "settings": {}, "printers": [], "inventory": [], "channels": [], "history": []}
+        DATA_FILE.write_text(json.dumps(empty, indent=2, ensure_ascii=False), encoding="utf-8")
+        return empty
+    return json.loads(DATA_FILE.read_text(encoding="utf-8"))
+
+
+def write_data(data: dict) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = DATA_FILE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(DATA_FILE)
+
+
+def calculate_via_api(inp: dict, state: dict) -> dict:
+    printers = state.get("printers") or []
+    printer = next((p for p in printers if p.get("id") == inp.get("printerId")), None)
+    if not printer:
+        printer = printers[0] if printers else {"watts": 150, "price": 3000, "lifespanHours": 4000, "maintPerHour": 0.5, "failureRate": 5}
+
+    settings = state.get("settings") or {}
+    inventory = state.get("inventory") or []
+    default_price_kg = inventory[0]["pricePerKg"] if inventory else 120
+
+    qty = max(1, int(inp.get("qty", 1)))
+    print_hours = max(0.0, float(inp.get("printHours", 0)))
+    weight_grams = max(0.0, float(inp.get("weightGrams", 0)))
+    price_per_kg = max(0.0, float(inp.get("pricePerKg", default_price_kg)))
+    kwh = max(0.0, float(inp.get("kwh", settings.get("defaultKwh", 0.92))))
+    labor_hours = max(0.0, float(inp.get("laborMinutes", 0))) / 60.0
+    labor_rate = max(0.0, float(inp.get("laborRate", settings.get("defaultLaborRate", 35))))
+    extras_cost = max(0.0, float(inp.get("extrasCost", 0)))
+    failure_rate = max(0.0, float(inp.get("failureRate", printer.get("failureRate", 5))))
+    profit_pct = max(0.0, float(inp.get("profitPct", 100)))
+    mode = "margin" if inp.get("pricingMode") == "margin" else "markup"
+
+    material_cost = (weight_grams / 1000.0) * price_per_kg
+    energy_cost = (float(printer.get("watts", 150)) / 1000.0) * print_hours * kwh
+    depr_per_h = float(printer.get("price", 0)) / max(1.0, float(printer.get("lifespanHours", 4000)))
+    machine_cost = (depr_per_h + float(printer.get("maintPerHour", 0))) * print_hours
+    labor_cost = labor_hours * labor_rate
+    failure_cost = (material_cost + energy_cost + machine_cost) * (failure_rate / 100.0)
+    total_cost = material_cost + energy_cost + machine_cost + labor_cost + extras_cost + failure_cost
+
+    if mode == "margin":
+        direct_price = total_cost / (1.0 - min(95.0, profit_pct) / 100.0)
+    else:
+        direct_price = total_cost * (1.0 + profit_pct / 100.0)
+
+    net_profit = direct_price - total_cost
+
+    marketplaces = []
+    for ch in state.get("channels") or []:
+        pct = (float(ch.get("feePct", 0)) + float(ch.get("taxPct", 0))) / 100.0
+        fixed = float(ch.get("fixedFee", 0))
+        ship = float(ch.get("extraShipping", 0))
+        price = None if pct >= 0.99 else (direct_price + fixed + ship) / (1.0 - pct)
+        marketplaces.append({
+            "id": ch.get("id"),
+            "name": ch.get("name"),
+            "price": round(price, 2) if price is not None else None,
+            "unitPrice": round(price / qty, 2) if price is not None else None,
+            "netProfit": round(net_profit, 2),
+        })
+
+    return {
+        "totalCost": round(total_cost, 2),
+        "directPrice": round(direct_price, 2),
+        "unitPrice": round(direct_price / qty, 2),
+        "netProfit": round(net_profit, 2),
+        "breakdown": {
+            "materialCost": round(material_cost, 2),
+            "energyCost": round(energy_cost, 2),
+            "machineCost": round(machine_cost, 2),
+            "laborCost": round(labor_cost, 2),
+            "extrasCost": round(extras_cost, 2),
+            "failureCost": round(failure_cost, 2),
+        },
+        "marketplaces": marketplaces,
+    }
+
+
+def get_local_ip() -> str:
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+
+class Calc3DHandler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        print(f"[{datetime.now().strftime('%H:%M:%S')}] {self.address_string()} - {fmt % args}")
+
+    def _send_cors_headers(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+
+    def _send_json(self, code: int, payload):
+        body = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self._send_cors_headers()
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_json(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        if length == 0:
+            return {}
+        if length > 10 * 1024 * 1024:
+            raise ValueError("Payload muito grande")
+        raw = self.rfile.read(length).decode("utf-8")
+        return json.loads(raw)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._send_cors_headers()
+        self.end_headers()
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/"):
+            return self._handle_api("GET", parsed.path)
+        return self._serve_static(parsed.path)
+
+    def do_POST(self):
+        return self._handle_api("POST", urlparse(self.path).path)
+
+    def do_PUT(self):
+        return self._handle_api("PUT", urlparse(self.path).path)
+
+    def do_PATCH(self):
+        return self._handle_api("PATCH", urlparse(self.path).path)
+
+    def do_DELETE(self):
+        return self._handle_api("DELETE", urlparse(self.path).path)
+
+    def _handle_api(self, method: str, path: str):
+        parts = [p for p in path.split("/") if p]  # ['api', resource, id?]
+        resource = parts[1] if len(parts) > 1 else ""
+        item_id = parts[2] if len(parts) > 2 else None
+
+        try:
+            state = read_data()
+
+            if resource == "health" and method == "GET":
+                return self._send_json(200, {"ok": True, "time": datetime.now(timezone.utc).isoformat(), "file": str(DATA_FILE)})
+
+            if resource == "state":
+                if method == "GET":
+                    return self._send_json(200, state)
+                if method == "PUT":
+                    body = self._read_json()
+                    if not isinstance(body, dict):
+                        return self._send_json(400, {"error": "Estado inválido"})
+                    write_data(body)
+                    return self._send_json(200, {"ok": True, "savedAt": datetime.now(timezone.utc).isoformat()})
+
+            if resource == "params" and method == "GET":
+                return self._send_json(200, {
+                    "settings": state.get("settings", {}),
+                    "printers": state.get("printers", []),
+                    "inventory": state.get("inventory", []),
+                    "channels": state.get("channels", []),
+                })
+
+            if resource == "settings":
+                if method == "GET":
+                    return self._send_json(200, state.get("settings", {}))
+                if method in ("PATCH", "PUT"):
+                    patch = self._read_json()
+                    state["settings"] = {**state.get("settings", {}), **patch}
+                    write_data(state)
+                    return self._send_json(200, state["settings"])
+
+            if resource == "calculate" and method == "POST":
+                inp = self._read_json()
+                return self._send_json(200, calculate_via_api(inp, state))
+
+            if resource in ("printers", "inventory", "channels", "history"):
+                items = state.get(resource, [])
+                if method == "GET":
+                    if item_id:
+                        found = next((x for x in items if x.get("id") == item_id), None)
+                        return self._send_json(200, found) if found else self._send_json(404, {"error": "Item não encontrado"})
+                    return self._send_json(200, items)
+                if method == "POST":
+                    item = self._read_json()
+                    if not item.get("id"):
+                        item["id"] = f"{resource[:2]}_{int(time.time() * 1000)}"
+                    if resource == "history":
+                        items.insert(0, item)
+                    else:
+                        items.append(item)
+                    state[resource] = items
+                    write_data(state)
+                    return self._send_json(201, item)
+                if method in ("PUT", "PATCH") and item_id:
+                    patch = self._read_json()
+                    for idx, x in enumerate(items):
+                        if x.get("id") == item_id:
+                            items[idx] = {**x, **patch, "id": item_id}
+                            state[resource] = items
+                            write_data(state)
+                            return self._send_json(200, items[idx])
+                    return self._send_json(404, {"error": "Item não encontrado"})
+                if method == "DELETE" and item_id:
+                    new_items = [x for x in items if x.get("id") != item_id]
+                    if len(new_items) == len(items):
+                        return self._send_json(404, {"error": "Item não encontrado"})
+                    state[resource] = new_items
+                    write_data(state)
+                    return self._send_json(200, {"ok": True, "deletedId": item_id})
+
+            return self._send_json(404, {"error": "Endpoint não encontrado"})
+        except Exception as exc:
+            return self._send_json(500, {"error": str(exc)})
+
+    def _serve_static(self, req_path: str):
+        rel = "index.html" if req_path in ("", "/") else req_path.lstrip("/")
+        full_path = (PUBLIC_DIR / rel).resolve()
+        if not str(full_path).startswith(str(PUBLIC_DIR.resolve())) or not full_path.is_file():
+            self.send_response(404)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"Arquivo nao encontrado")
+            return
+
+        mime, _ = mimetypes.guess_type(str(full_path))
+        if not mime:
+            mime = "application/octet-stream"
+        if mime.startswith("text/") or mime in ("application/javascript", "application/json"):
+            mime += "; charset=utf-8"
+
+        content = full_path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(content)))
+        self.send_header("Cache-Control", "no-cache" if full_path.suffix in (".html", ".js", ".css") else "public, max-age=3600")
+        self.end_headers()
+        self.wfile.write(content)
+
+
+def main():
+    ip = get_local_ip()
+    server = ThreadingHTTPServer(("0.0.0.0", PORT), Calc3DHandler)
+    print("====================================================")
+    print("  Calc3D Studio App + API REST rodando! (Python 3)")
+    print("====================================================")
+    print(f"  No PC:      http://localhost:{PORT}")
+    print(f"  No Celular: http://{ip}:{PORT}")
+    print(f"  API Params: http://localhost:{PORT}/api/params")
+    print(f"  Dados JSON: {DATA_FILE}")
+    print("====================================================")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nServidor encerrado.")
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

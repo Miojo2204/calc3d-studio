@@ -1,0 +1,135 @@
+{
+  "theme": "dark",
+  "settings": {
+    "brand": "Meu Estúdio 3D",
+    "whatsapp": "",
+    "social": "@meuestudio3d",
+    "pix": "",
+    "validityDays": 7,
+    "defaultKwh": 0.92,
+    "defaultLaborRate": 35,
+    "defaultFailureRate": 5,
+    "defaultOverheadFixed": 0,
+    "defaultDirectTax": 0,
+    "logoDataUrl": "",
+    "terms": "Pagamento: 50% na aprovação e 50% na entrega. Peças impressas em 3D podem apresentar leves linhas de camada características do processo.",
+    "waTemplate": "Olá {cliente}! Segue o orçamento da *{marca}*:\n\n*Produto:* {projeto}\n*Quantidade:* {qtd} un.\n*Valor Unitário:* {unitario}\n*Total:* *{total}*\n*Prazo estimado:* {prazo} dia(s)\n\n{obs}\n\nFico à disposição para aprovar!",
+    "pdfConfig": {
+      "title": "ORÇAMENTO COMERCIAL",
+      "accentColor": "#0284c7",
+      "showLogo": true,
+      "showPhoto": true,
+      "showClient": true,
+      "showLeadTime": true,
+      "showPix": true,
+      "showUnitPrice": true,
+      "showNotes": true,
+      "showTerms": true
+    }
+  },
+  "printers": [
+    {
+      "id": "p1",
+      "name": "Bambu Lab A1 / A1 Mini",
+      "type": "FDM",
+      "watts": 140,
+      "price": 1800,
+      "lifespanHours": 8000,
+      "maintPerHour": 0.35,
+      "failureRate": 5
+    }
+  ],
+  "inventory": [
+    {
+      "id": "m1",
+      "name": "PETG - PRETO",
+      "type": "PETG",
+      "brand": "MASTERPRINT",
+      "color": "#000000",
+      "pricePerKg": 65,
+      "totalGrams": 1000,
+      "remainingGrams": 850
+    },
+    {
+      "id": "m2",
+      "name": "PLA Silk Dourado",
+      "type": "PLA",
+      "brand": "Voolt3D",
+      "color": "#eab308",
+      "pricePerKg": 145,
+      "totalGrams": 1000,
+      "remainingGrams": 620
+    },
+    {
+      "id": "m3",
+      "name": "PETG Branco",
+      "type": "PETG",
+      "brand": "GTMax",
+      "color": "#f8fafc",
+      "pricePerKg": 125,
+      "totalGrams": 1000,
+      "remainingGrams": 900
+    },
+    {
+      "id": "m4",
+      "name": "Resina Standard Cinza",
+      "type": "Resina",
+      "brand": "Elegoo",
+      "color": "#64748b",
+      "pricePerKg": 180,
+      "totalGrams": 1000,
+      "remainingGrams": 740
+    }
+  ],
+  "channels": [
+    {
+      "id": "c1",
+      "name": "Venda Direta (Pix)",
+      "feePct": 0,
+      "fixedFee": 0,
+      "taxPct": 0,
+      "extraShipping": 0
+    },
+    {
+      "id": "c2",
+      "name": "Shopee (Padrão)",
+      "feePct": 14,
+      "fixedFee": 4,
+      "taxPct": 4,
+      "extraShipping": 0
+    },
+    {
+      "id": "c3",
+      "name": "Shopee (Frete Grátis Extra)",
+      "feePct": 20,
+      "fixedFee": 4,
+      "taxPct": 4,
+      "extraShipping": 0
+    },
+    {
+      "id": "c4",
+      "name": "Mercado Livre (Clássico)",
+      "feePct": 12,
+      "fixedFee": 6,
+      "taxPct": 4,
+      "extraShipping": 0
+    },
+    {
+      "id": "c5",
+      "name": "Mercado Livre (Premium)",
+      "feePct": 17,
+      "fixedFee": 6,
+      "taxPct": 4,
+      "extraShipping": 0
+    },
+    {
+      "id": "c6",
+      "name": "Elo7 / Artesanato",
+      "feePct": 18,
+      "fixedFee": 0,
+      "taxPct": 4,
+      "extraShipping": 0
+    }
+  ],
+  "history": []
+}

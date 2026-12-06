@@ -1,0 +1,2516 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calc3D Studio — Calculadora & Gestão de Precificação 3D</title>
+  <style>
+    /* =========================================================================
+       1. DESIGN SYSTEM & VARIÁVEIS (TEMA ESCURO E CLARO)
+       ========================================================================= */
+    :root {
+      --bg: #0b0f19;
+      --bg-elevated: #111827;
+      --bg-card: #161f33;
+      --bg-input: #0e1424;
+      --border: #26324d;
+      --border-focus: #38bdf8;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-hover: #0ea5e9;
+      --accent: #818cf8;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --font: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+    }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --bg-elevated: #ffffff;
+      --bg-card: #ffffff;
+      --bg-input: #f8fafc;
+      --border: #cbd5e1;
+      --border-focus: #0284c7;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --primary: #0284c7;
+      --primary-hover: #0369a1;
+      --accent: #4f46e5;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* =========================================================================
+       2. LAYOUT PRINCIPAL & NAVEGAÇÃO
+       ========================================================================= */
+    header.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-weight: 700;
+      font-size: 1.15rem;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      font-size: 1rem;
+      font-weight: 800;
+    }
+
+    nav.tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    nav.tabs button {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid transparent;
+      padding: 0.5rem 0.9rem;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+      transition: 0.15s ease;
+    }
+
+    nav.tabs button:hover {
+      color: var(--text);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    nav.tabs button.active {
+      color: #fff;
+      background: var(--primary);
+    }
+
+    .topbar-actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    main.container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 1.25rem;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: fadeIn 0.2s ease; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* =========================================================================
+       3. COMPONENTES (CARDS, FORMULÁRIOS, BOTÕES, TABELAS)
+       ========================================================================= */
+    .calc-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr);
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .calc-grid { grid-template-columns: 1fr; }
+    }
+
+    .sticky-summary {
+      position: sticky;
+      top: 76px;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1rem;
+    }
+
+    .sticky-summary .card { margin-bottom: 0; }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.9rem;
+      padding-bottom: 0.6rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.8rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .field label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 0.4rem;
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.55rem 0.7rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.9rem;
+      font-family: inherit;
+      transition: border-color 0.15s;
+    }
+
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      outline: none;
+      border-color: var(--border-focus);
+    }
+
+    .help-text {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.55rem 0.95rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: 0.15s ease;
+      text-decoration: none;
+    }
+
+    .btn:hover { filter: brightness(1.1); }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-success { background: var(--success); border-color: var(--success); color: #fff; }
+    .btn-warning { background: var(--warning); border-color: var(--warning); color: #111; }
+    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn-sm { padding: 0.35rem 0.65rem; font-size: 0.78rem; }
+    .btn-block { width: 100%; }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    /* Dropzone para .3MF e .GCODE */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      text-align: center;
+      background: rgba(56, 189, 248, 0.04);
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .dropzone-info {
+      margin-top: 0.75rem;
+      padding: 0.7rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      text-align: left;
+      display: none;
+    }
+
+    .dropzone-info.visible { display: flex; gap: 0.8rem; align-items: center; }
+    .dropzone-thumb {
+      width: 64px;
+      height: 64px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      background: #000;
+      flex-shrink: 0;
+    }
+
+    /* Linhas dinâmicas (filamentos e extras) */
+    .dynamic-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr auto;
+      gap: 0.5rem;
+      align-items: end;
+      padding: 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      margin-bottom: 0.5rem;
+    }
+
+    .extra-row {
+      display: grid;
+      grid-template-columns: 2fr 0.8fr 1fr auto;
+      gap: 0.5rem;
+      align-items: end;
+      padding: 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      margin-bottom: 0.5rem;
+    }
+
+    @media (max-width: 680px) {
+      .dynamic-row, .extra-row { grid-template-columns: 1fr 1fr; }
+    }
+
+    /* Resumo Financeiro */
+    .price-hero {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(129, 140, 248, 0.16));
+      border: 1px solid var(--primary);
+      border-radius: var(--radius);
+      padding: 1rem;
+      text-align: center;
+      margin-bottom: 0.9rem;
+    }
+
+    .price-hero .label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+    .price-hero .value { font-size: 2rem; font-weight: 800; color: var(--primary); line-height: 1.2; }
+    .price-hero .sub { font-size: 0.84rem; color: var(--text-muted); margin-top: 0.2rem; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.6rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .kpi {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.65rem 0.75rem;
+    }
+
+    .kpi .k-label { font-size: 0.72rem; color: var(--text-muted); }
+    .kpi .k-val { font-size: 1.05rem; font-weight: 700; margin-top: 0.1rem; }
+    .kpi .k-val.positive { color: var(--success); }
+    .kpi .k-val.warning { color: var(--warning); }
+
+    .breakdown-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      font-size: 0.86rem;
+    }
+
+    .breakdown-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .breakdown-list li.total-row {
+      border-bottom: none;
+      border-top: 2px solid var(--border);
+      padding-top: 0.5rem;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    /* Barra empilhada de composição de custo */
+    .cost-bar {
+      display: flex;
+      height: 12px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--bg-input);
+      margin: 0.8rem 0 0.5rem;
+    }
+    .cost-bar > div { height: 100%; transition: width 0.25s ease; }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      margin-bottom: 0.8rem;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+    /* Tabelas */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.65rem 0.6rem;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+    tr:hover td { background: rgba(56, 189, 248, 0.04); }
+
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+    .badge-blue { background: rgba(56, 189, 248, 0.18); color: var(--primary); }
+    .badge-green { background: rgba(34, 197, 94, 0.18); color: var(--success); }
+    .badge-amber { background: rgba(245, 158, 11, 0.18); color: var(--warning); }
+    .badge-red { background: rgba(239, 68, 68, 0.18); color: var(--danger); }
+
+    /* Barra de estoque */
+    .stock-bar-bg {
+      width: 110px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--bg-input);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .stock-bar-fill { height: 100%; background: var(--success); }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--primary);
+      color: var(--text);
+      padding: 0.75rem 1.1rem;
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow);
+      z-index: 999;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: 0.25s ease;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Modo Visualização de Orçamento do Cliente (via Link Compartilhado) */
+    #client-quote-view {
+      display: none;
+      max-width: 760px;
+      margin: 2rem auto;
+      padding: 1.5rem;
+    }
+    #client-quote-view.active { display: block; }
+
+    /* Modal simples */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      display: none;
+      place-items: center;
+      z-index: 100;
+      padding: 1rem;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      max-width: 640px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 1.25rem;
+      box-shadow: var(--shadow);
+    }
+
+    /* Toggle switch simples */
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+    }
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 0.35rem 0.7rem;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .segmented button.active {
+      background: var(--primary);
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+
+<!-- =========================================================================
+     VIEW EXCLUSIVA DE ORÇAMENTO PARA CLIENTE (ATIVADA POR #orcamento=...)
+     Oculta custos internos, margens e configurações do maker.
+     ========================================================================= -->
+<div id="client-quote-view"></div>
+
+<!-- =========================================================================
+     APLICAÇÃO PRINCIPAL
+     ========================================================================= -->
+<div id="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">3D</div>
+      <div>
+        <div>Calc3D Studio</div>
+        <div style="font-size:0.72rem;color:var(--text-muted);font-weight:500;">Precificação, Slicers (.3MF / G-code) &amp; Exportação</div>
+      </div>
+    </div>
+
+    <nav class="tabs" id="main-tabs">
+      <button class="active" data-tab="calc">Calculadora</button>
+      <button data-tab="marketplaces">Marketplaces</button>
+      <button data-tab="printers">Impressoras</button>
+      <button data-tab="inventory">Estoque</button>
+      <button data-tab="history">Histórico &amp; Dashboard</button>
+      <button data-tab="settings">Ajustes &amp; Backup</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button class="btn btn-sm" id="btn-theme" title="Alternar tema claro/escuro">Tema</button>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ===================================================================
+         ABA 1: CALCULADORA PRINCIPAL
+         =================================================================== -->
+    <section class="tab-panel active" id="tab-calc">
+      <div class="calc-grid">
+        <!-- COLUNA ESQUERDA: ENTRADAS -->
+        <div>
+          <!-- 1. IMPORTAÇÃO DE ARQUIVO .3MF / .GCODE -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">1. Importar Arquivo do Fatiador (.3MF fatiado ou .GCODE)</div>
+              <span class="badge badge-blue">Bambu / Orca / Prusa / Cura</span>
+            </div>
+            <div class="dropzone" id="slicer-dropzone">
+              <input type="file" id="slicer-file-input" accept=".gcode,.gco,.g,.3mf" hidden />
+              <div style="font-weight:700;font-size:0.95rem;">Arraste seu arquivo .3MF ou .GCODE aqui ou clique para selecionar</div>
+              <div class="help-text">Extração 100% local no navegador: tempo de impressão, múltiplos filamentos (AMS), purga/desperdício e miniatura.</div>
+              <div class="dropzone-info" id="slicer-info"></div>
+            </div>
+          </div>
+
+          <!-- 2. DADOS DO PROJETO & IMPRESSORA -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">2. Projeto, Cliente e Impressora</div>
+              <button class="btn btn-sm" id="btn-reset-calc">Limpar Campos</button>
+            </div>
+            <div class="form-grid">
+              <div class="field" style="grid-column: span 2;">
+                <label>Nome do Produto / Projeto</label>
+                <input type="text" id="proj-name" placeholder="Ex: Suporte Articulado Headset" value="Peça 3D Personalizada" />
+              </div>
+              <div class="field">
+                <label>Cliente (opcional)</label>
+                <input type="text" id="proj-client" placeholder="Nome do cliente" />
+              </div>
+              <div class="field">
+                <label>Impressora</label>
+                <select id="proj-printer"></select>
+              </div>
+              <div class="field">
+                <label>Quantidade de Peças</label>
+                <input type="number" id="proj-qty" min="1" step="1" value="1" />
+              </div>
+              <div class="field">
+                <label>Modo de Quantidade</label>
+                <select id="proj-qty-mode">
+                  <option value="per_plate">Tempo/Peso já é do lote inteiro</option>
+                  <option value="per_unit">Multiplicar tempo/peso por peça</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Desconto Progressivo (%)</label>
+                <input type="number" id="proj-discount" min="0" max="90" step="0.5" value="0" />
+              </div>
+              <div class="field">
+                <label>Prazo de Entrega (dias)</label>
+                <input type="number" id="proj-leadtime" min="0" step="1" value="3" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. MATERIAIS (MÚLTIPLOS FILAMENTOS / AMS / RESINA) -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">3. Materiais (Filamentos / Resina / AMS)</div>
+              <button class="btn btn-sm btn-primary" id="btn-add-material">+ Adicionar Cor / Material</button>
+            </div>
+            <div id="materials-list"></div>
+            <div class="help-text">
+              Você pode selecionar um carretel/resina do seu estoque ou editar o preço por kg/L manualmente na hora. O peso de purga/suporte é somado automaticamente.
+            </div>
+          </div>
+
+          <!-- 4. TEMPO DE IMPRESSÃO, ENERGIA & MÃO DE OBRA -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">4. Tempo de Impressão, Energia e Pós-Processamento</div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label>Horas de Impressão</label>
+                <input type="number" id="time-hours" min="0" step="1" value="3" />
+              </div>
+              <div class="field">
+                <label>Minutos de Impressão</label>
+                <input type="number" id="time-minutes" min="0" max="59" step="1" value="30" />
+              </div>
+              <div class="field">
+                <label>Tarifa Energia (R$/kWh)</label>
+                <input type="number" id="energy-kwh" min="0" step="0.01" />
+              </div>
+              <div class="field">
+                <label>Potência Média (Watts)</label>
+                <input type="number" id="printer-watts" min="0" step="1" />
+              </div>
+              <div class="field">
+                <label>Mão de Obra / Pós-Proc. (min)</label>
+                <input type="number" id="labor-minutes" min="0" step="1" value="15" />
+              </div>
+              <div class="field">
+                <label>Valor Hora Técnica (R$/h)</label>
+                <input type="number" id="labor-rate" min="0" step="1" />
+              </div>
+              <div class="field">
+                <label>Taxa de Risco / Falha (%)</label>
+                <input type="number" id="failure-rate" min="0" max="100" step="1" value="10" />
+              </div>
+              <div class="field">
+                <label>Custo Fixo Rateado / Obra (R$)</label>
+                <input type="number" id="overhead-fixed" min="0" step="0.5" value="0" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 5. CUSTOS EXTRAS (EMBALAGEM, ÍMÃS, PARAFUSOS, TINTA) -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">5. Itens Extras (Embalagem, Ferragens, Pintura)</div>
+              <button class="btn btn-sm btn-primary" id="btn-add-extra">+ Adicionar Item Extra</button>
+            </div>
+            <div id="extras-list"></div>
+          </div>
+
+          <!-- 6. PRECIFICAÇÃO & OBSERVAÇÕES -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">6. Lucro, Impostos Diretos e Observações do Orçamento</div>
+              <div class="segmented" id="pricing-mode-toggle">
+                <button type="button" data-mode="markup" class="active">Markup (%)</button>
+                <button type="button" data-mode="margin">Margem Real (%)</button>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label id="profit-label">Markup sobre Custo (%)</label>
+                <input type="number" id="profit-percent" min="0" max="5000" step="1" value="100" />
+              </div>
+              <div class="field">
+                <label>Imposto Venda Direta (%)</label>
+                <input type="number" id="direct-tax" min="0" max="50" step="0.1" value="0" />
+              </div>
+              <div class="field">
+                <label>Arredondar Preço Final</label>
+                <select id="price-rounding">
+                  <option value="none">Exato (R$ 0,01)</option>
+                  <option value="0.5">Múltiplo de R$ 0,50</option>
+                  <option value="1">Múltiplo de R$ 1,00</option>
+                  <option value="90">Terminar em ,90</option>
+                </select>
+              </div>
+            </div>
+            <div class="field" style="margin-top:0.8rem;">
+              <label>Observações para o Cliente (aparece no PDF, Link e WhatsApp)</label>
+              <textarea id="proj-notes" rows="2" placeholder="Ex: Peça impressa em PLA+ alta resolução. Cores sob encomenda."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- COLUNA DIREITA: RESUMO EM TEMPO REAL & EXPORTAÇÃO -->
+        <aside class="sticky-summary">
+          <div class="card">
+            <div class="price-hero">
+              <div class="label">Preço Sugerido (Venda Direta)</div>
+              <div class="value" id="out-final-price">R$ 0,00</div>
+              <div class="sub" id="out-unit-sub">Unitário: R$ 0,00 • 1 un.</div>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi">
+                <div class="k-label">Custo Total de Produção</div>
+                <div class="k-val" id="out-total-cost">R$ 0,00</div>
+              </div>
+              <div class="kpi">
+                <div class="k-label">Lucro Líquido</div>
+                <div class="k-val positive" id="out-net-profit">R$ 0,00</div>
+              </div>
+              <div class="kpi">
+                <div class="k-label">Margem Real / Markup</div>
+                <div class="k-val" id="out-margin-markup">0% / 0%</div>
+              </div>
+              <div class="kpi">
+                <div class="k-label">Payback da Máquina</div>
+                <div class="k-val warning" id="out-payback">— peças</div>
+              </div>
+            </div>
+
+            <!-- Barra visual de composição -->
+            <div class="cost-bar" id="cost-bar"></div>
+            <div class="legend">
+              <span><i class="dot" style="background:#38bdf8"></i>Material</span>
+              <span><i class="dot" style="background:#f59e0b"></i>Energia</span>
+              <span><i class="dot" style="background:#a855f7"></i>Máquina</span>
+              <span><i class="dot" style="background:#ec4899"></i>Mão de Obra</span>
+              <span><i class="dot" style="background:#64748b"></i>Extras/Risco</span>
+              <span><i class="dot" style="background:#22c55e"></i>Lucro</span>
+            </div>
+
+            <ul class="breakdown-list" id="cost-breakdown"></ul>
+          </div>
+
+          <!-- SIMULAÇÃO RÁPIDA DE MARKETPLACES -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Precificação em Marketplaces</div>
+              <span class="badge badge-green">Gross-up Real</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Canal</th>
+                    <th>Taxas</th>
+                    <th>Preço Venda</th>
+                    <th>Lucro Líq.</th>
+                  </tr>
+                </thead>
+                <tbody id="quick-marketplaces-body"></tbody>
+              </table>
+            </div>
+            <div class="help-text" style="margin-top:0.5rem;">
+              Fórmula corrigida: <code>(Alvo + TaxaFixa + Frete) / (1 - Taxas%)</code> para preservar seu lucro líquido real.
+            </div>
+          </div>
+
+          <!-- AÇÕES & EXPORTAÇÕES -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Salvar &amp; Exportar Orçamento</div>
+            </div>
+            <div class="btn-group" style="margin-bottom:0.6rem;">
+              <button class="btn btn-primary" id="btn-save-project">Salvar no Histórico</button>
+              <button class="btn btn-success" id="btn-export-whatsapp">WhatsApp</button>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-sm" id="btn-pdf-client">PDF Cliente</button>
+              <button class="btn btn-sm" id="btn-pdf-internal">PDF Interno</button>
+              <button class="btn btn-sm" id="btn-share-link">Link Cliente</button>
+              <button class="btn btn-sm" id="btn-export-html">Baixar HTML Orçamento</button>
+            </div>
+            <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.78rem;color:var(--text-muted);margin-top:0.7rem;cursor:pointer;">
+              <input type="checkbox" id="chk-deduct-stock" />
+              Dar baixa automática no estoque ao salvar projeto
+            </label>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ABA 2: MARKETPLACES (100% EDITÁVEL)
+         =================================================================== -->
+    <section class="tab-panel" id="tab-marketplaces">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Canais de Venda &amp; Marketplaces (Editáveis)</div>
+          <button class="btn btn-primary btn-sm" id="btn-new-channel">+ Novo Canal</button>
+        </div>
+        <p class="help-text" style="margin-bottom:1rem;">
+          Edite comissões, taxas fixas, impostos (MEI/Simples) ou frete subsidiado de qualquer canal. As alterações atualizam a calculadora instantaneamente.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Canal</th>
+                <th>Comissão (%)</th>
+                <th>Taxa Fixa (R$)</th>
+                <th>Imposto (%)</th>
+                <th>Frete/Extra (R$)</th>
+                <th>Preço Calculado</th>
+                <th>Lucro Líquido</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="marketplaces-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ABA 3: IMPRESSORAS (CRUD COMPLETO FDM & SLA)
+         =================================================================== -->
+    <section class="tab-panel" id="tab-printers">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Perfis de Impressoras 3D</div>
+          <button class="btn btn-primary btn-sm" id="btn-new-printer">+ Nova Impressora</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Modelo</th>
+                <th>Tipo</th>
+                <th>Potência (W)</th>
+                <th>Valor Compra</th>
+                <th>Vida Útil (h)</th>
+                <th>Deprec./h</th>
+                <th>Manut./h</th>
+                <th>Falha Padrão</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="printers-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ABA 4: ESTOQUE DE FILAMENTOS / RESINAS
+         =================================================================== -->
+    <section class="tab-panel" id="tab-inventory">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Estoque de Filamentos &amp; Resinas</div>
+          <button class="btn btn-primary btn-sm" id="btn-new-spool">+ Novo Material</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Material</th>
+                <th>Tipo</th>
+                <th>Marca</th>
+                <th>Preço / kg ou L</th>
+                <th>Restante</th>
+                <th>Nível</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ABA 5: HISTÓRICO & DASHBOARD FINANCEIRO
+         =================================================================== -->
+    <section class="tab-panel" id="tab-history">
+      <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom:1rem;">
+        <div class="kpi">
+          <div class="k-label">Projetos Salvos</div>
+          <div class="k-val" id="dash-count">0</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">Faturamento Estimado</div>
+          <div class="k-val" id="dash-revenue">R$ 0,00</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">Custo Total Acumulado</div>
+          <div class="k-val" id="dash-cost">R$ 0,00</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">Lucro Líquido Acumulado</div>
+          <div class="k-val positive" id="dash-profit">R$ 0,00</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Histórico de Orçamentos &amp; Projetos</div>
+          <div class="btn-group">
+            <input type="text" id="history-search" placeholder="Buscar projeto ou cliente..." style="background:var(--bg-input);border:1px solid var(--border);color:var(--text);padding:0.35rem 0.65rem;border-radius:6px;font-size:0.82rem;" />
+            <button class="btn btn-sm btn-success" id="btn-export-csv">Exportar CSV (Excel)</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Projeto</th>
+                <th>Cliente</th>
+                <th>Qtd</th>
+                <th>Peso / Tempo</th>
+                <th>Custo</th>
+                <th>Preço Venda</th>
+                <th>Lucro</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ABA 6: AJUSTES GERAIS & BACKUP
+         =================================================================== -->
+    <section class="tab-panel" id="tab-settings">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Dados da Sua Loja / Maker (Usados nos Orçamentos)</div>
+          <button class="btn btn-primary btn-sm" id="btn-save-settings">Salvar Ajustes</button>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Nome da Marca / Estúdio</label>
+            <input type="text" id="set-brand" />
+          </div>
+          <div class="field">
+            <label>WhatsApp (com DDD)</label>
+            <input type="text" id="set-whatsapp" placeholder="5511999999999" />
+          </div>
+          <div class="field">
+            <label>Instagram / Site</label>
+            <input type="text" id="set-social" placeholder="@seuestudio3d" />
+          </div>
+          <div class="field">
+            <label>Chave Pix (opcional)</label>
+            <input type="text" id="set-pix" placeholder="email@loja.com" />
+          </div>
+          <div class="field">
+            <label>Validade do Orçamento (dias)</label>
+            <input type="number" id="set-validity" min="1" value="7" />
+          </div>
+          <div class="field">
+            <label>Tarifa Padrão de Energia (R$/kWh)</label>
+            <input type="number" id="set-kwh" step="0.01" />
+          </div>
+          <div class="field">
+            <label>Valor Padrão Hora Técnica (R$/h)</label>
+            <input type="number" id="set-labor-rate" step="1" />
+          </div>
+          <div class="field">
+            <label>Logo da Loja (PNG/JPG)</label>
+            <input type="file" id="set-logo-file" accept="image/*" />
+          </div>
+        </div>
+        <div class="field" style="margin-top:0.8rem;">
+          <label>Termos / Rodapé Padrão do Orçamento</label>
+          <textarea id="set-terms" rows="2"></textarea>
+        </div>
+        <div class="field" style="margin-top:0.8rem;">
+          <label>Template de Mensagem WhatsApp (variáveis: {marca}, {cliente}, {projeto}, {qtd}, {unitario}, {total}, {prazo}, {obs})</label>
+          <textarea id="set-wa-template" rows="4"></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Backup &amp; Restauração de Dados (JSON)</div>
+        </div>
+        <p class="help-text" style="margin-bottom:0.8rem;">
+          Todos os dados ficam salvos no <code>localStorage</code> do seu navegador. Exporte um arquivo JSON periodicamente para fazer backup ou transferir para outro computador.
+        </p>
+        <div class="btn-group">
+          <button class="btn btn-primary" id="btn-backup-export">Exportar Backup (.json)</button>
+          <label class="btn" style="cursor:pointer;">
+            Importar Backup (.json)
+            <input type="file" id="input-backup-import" accept=".json" hidden />
+          </label>
+          <button class="btn btn-danger" id="btn-factory-reset">Restaurar Padrões de Fábrica</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- MODAL GENÉRICO PARA EDIÇÃO DE CANAIS, IMPRESSORAS E ESTOQUE -->
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal">
+    <div class="card-header">
+      <div class="card-title" id="modal-title">Editar</div>
+      <button class="btn btn-sm" id="modal-close">Fechar</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ============================================================================
+   CALC3D STUDIO — CÓDIGO EDUCACIONAL COMPLETO (100% VANILLA JS, ZERO DEPENDÊNCIAS)
+   Módulos internos:
+   1. Estado & Persistência (localStorage)
+   2. Parser Offline de .3MF (ZIP + DecompressionStream) e .GCODE
+   3. Motor Financeiro (Custos, Margem vs Markup, Gross-up de Marketplaces, ROI)
+   4. Interface Reativa & CRUDs (Impressoras, Estoque, Canais, Histórico)
+   5. Exportadores (PDF Cliente, PDF Interno, Link Compartilhável, HTML, CSV, JSON, WhatsApp)
+   ============================================================================ */
+
+const STORAGE_KEY = 'calc3d_studio_state_v1';
+
+// Dados iniciais realistas para estudo imediato
+const DEFAULT_STATE = {
+  theme: 'dark',
+  settings: {
+    brand: 'Meu Estúdio 3D',
+    whatsapp: '',
+    social: '@meuestudio3d',
+    pix: '',
+    validityDays: 7,
+    defaultKwh: 0.92,
+    defaultLaborRate: 35,
+    logoDataUrl: '',
+    terms: 'Pagamento: 50% na aprovação e 50% na entrega. Peças impressas em 3D podem apresentar leves linhas de camada características do processo.',
+    waTemplate: 'Olá {cliente}! Segue o orçamento da *{marca}*:\n\n*Produto:* {projeto}\n*Quantidade:* {qtd} un.\n*Valor Unitário:* {unitario}\n*Total:* *{total}*\n*Prazo estimado:* {prazo} dia(s)\n\n{obs}\n\nFico à disposição para aprovar!'
+  },
+  printers: [
+    { id: 'p1', name: 'Bambu Lab A1 / A1 Mini', type: 'FDM', watts: 140, price: 3200, lifespanHours: 4000, maintPerHour: 0.45, failureRate: 5 },
+    { id: 'p2', name: 'Bambu Lab P1S / X1C', type: 'FDM', watts: 180, price: 6500, lifespanHours: 5000, maintPerHour: 0.65, failureRate: 5 },
+    { id: 'p3', name: 'Creality Ender 3 V3 / K1', type: 'FDM', watts: 160, price: 2200, lifespanHours: 3000, maintPerHour: 0.50, failureRate: 10 },
+    { id: 'p4', name: 'Elegoo Mars / Saturn (Resina SLA)', type: 'SLA', watts: 75, price: 2800, lifespanHours: 2500, maintPerHour: 0.90, failureRate: 12 }
+  ],
+  inventory: [
+    { id: 'm1', name: 'PLA+ Preto', type: 'PLA', brand: '3D Lab', color: '#1e293b', pricePerKg: 115, totalGrams: 1000, remainingGrams: 850 },
+    { id: 'm2', name: 'PLA Silk Dourado', type: 'PLA', brand: 'Voolt3D', color: '#eab308', pricePerKg: 145, totalGrams: 1000, remainingGrams: 620 },
+    { id: 'm3', name: 'PETG Branco', type: 'PETG', brand: 'GTMax', color: '#f8fafc', pricePerKg: 125, totalGrams: 1000, remainingGrams: 900 },
+    { id: 'm4', name: 'Resina Standard Cinza', type: 'Resina', brand: 'Elegoo', color: '#64748b', pricePerKg: 180, totalGrams: 1000, remainingGrams: 740 }
+  ],
+  channels: [
+    { id: 'c1', name: 'Venda Direta (Pix)', feePct: 0, fixedFee: 0, taxPct: 0, extraShipping: 0 },
+    { id: 'c2', name: 'Shopee (Padrão)', feePct: 14, fixedFee: 4, taxPct: 4, extraShipping: 0 },
+    { id: 'c3', name: 'Shopee (Frete Grátis Extra)', feePct: 20, fixedFee: 4, taxPct: 4, extraShipping: 0 },
+    { id: 'c4', name: 'Mercado Livre (Clássico)', feePct: 12, fixedFee: 6, taxPct: 4, extraShipping: 0 },
+    { id: 'c5', name: 'Mercado Livre (Premium)', feePct: 17, fixedFee: 6, taxPct: 4, extraShipping: 0 },
+    { id: 'c6', name: 'Elo7 / Artesanato', feePct: 18, fixedFee: 0, taxPct: 4, extraShipping: 0 }
+  ],
+  history: []
+};
+
+let state = loadState();
+
+// Estado temporário da calculadora (linhas dinâmicas e miniatura importada)
+let calcMaterials = [
+  { spoolId: 'm1', label: 'PLA+ Preto', pricePerKg: 115, weightGrams: 65, purgeGrams: 0 }
+];
+let calcExtras = [
+  { name: 'Caixa / Embalagem', qty: 1, unitCost: 2.5 }
+];
+let pricingMode = 'markup'; // 'markup' | 'margin'
+let currentThumbDataUrl = '';
+let lastCalculation = null;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return structuredClone(DEFAULT_STATE);
+    const parsed = JSON.parse(raw);
+    return {
+      ...structuredClone(DEFAULT_STATE),
+      ...parsed,
+      settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) }
+    };
+  } catch (e) {
+    console.error('Erro ao ler localStorage:', e);
+    return structuredClone(DEFAULT_STATE);
+  }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+// ============================================================================
+// UTILITÁRIOS DE FORMATAÇÃO & UI
+// ============================================================================
+const fmtBRL = (v) => (isFinite(v) ? v : 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const fmtNum = (v, d = 1) => (isFinite(v) ? v : 0).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const uid = (prefix = 'id') => prefix + '_' + Math.random().toString(36).slice(2, 9);
+const esc = (str) => String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ============================================================================
+// MÓDULO 2: PARSER OFFLINE DE .3MF (ZIP NATIVO) E .GCODE
+// ============================================================================
+
+/**
+ * Lê entradas de um arquivo ZIP (como .3MF) usando DataView + DecompressionStream nativo.
+ * Suporta compressão STORE (0) e DEFLATE (8), sem precisar de bibliotecas externas!
+ */
+async function readZipEntries(arrayBuffer) {
+  const view = new DataView(arrayBuffer);
+  const bytes = new Uint8Array(arrayBuffer);
+  // Localizar End of Central Directory (assinatura 0x06054b50)
+  let eocdOffset = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset === -1) throw new Error('Arquivo .3MF inválido (assinatura ZIP não encontrada).');
+
+  const cdCount = view.getUint16(eocdOffset + 10, true);
+  let cdOffset = view.getUint32(eocdOffset + 16, true);
+  const decoder = new TextDecoder('utf-8');
+  const entries = {};
+
+  for (let i = 0; i < cdCount; i++) {
+    if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
+    const method = view.getUint16(cdOffset + 10, true);
+    const compSize = view.getUint32(cdOffset + 20, true);
+    const nameLen = view.getUint16(cdOffset + 28, true);
+    const extraLen = view.getUint16(cdOffset + 30, true);
+    const commentLen = view.getUint16(cdOffset + 32, true);
+    const localHeaderOffset = view.getUint32(cdOffset + 42, true);
+    const fileName = decoder.decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+
+    entries[fileName] = { method, compSize, localHeaderOffset };
+    cdOffset += 46 + nameLen + extraLen + commentLen;
+  }
+
+  async function extractBytes(name) {
+    const entry = entries[name];
+    if (!entry) return null;
+    const lh = entry.localHeaderOffset;
+    const lhNameLen = view.getUint16(lh + 26, true);
+    const lhExtraLen = view.getUint16(lh + 28, true);
+    const dataStart = lh + 30 + lhNameLen + lhExtraLen;
+    const compressed = bytes.subarray(dataStart, dataStart + entry.compSize);
+
+    if (entry.method === 0) {
+      return compressed;
+    } else if (entry.method === 8) {
+      if (typeof DecompressionStream === 'undefined') {
+        throw new Error('Seu navegador não suporta DecompressionStream para descompactar .3MF.');
+      }
+      const ds = new DecompressionStream('deflate-raw');
+      const writer = ds.writable.getWriter();
+      writer.write(compressed);
+      writer.close();
+      const buf = await new Response(ds.readable).arrayBuffer();
+      return new Uint8Array(buf);
+    }
+    throw new Error(`Método ZIP não suportado (${entry.method}) em ${name}`);
+  }
+
+  return {
+    list: Object.keys(entries),
+    getText: async (name) => {
+      const b = await extractBytes(name);
+      return b ? decoder.decode(b) : null;
+    },
+    getBytes: extractBytes
+  };
+}
+
+/** Converte strings de tempo como "1d 2h 30m 15s", "3h 12m" ou "12450" em segundos */
+function parseDurationToSeconds(str) {
+  if (!str) return 0;
+  const s = String(str).trim();
+  if (/^\d+(\.\d+)?$/.test(s)) return Math.round(parseFloat(s));
+  let total = 0;
+  const d = s.match(/(\d+)\s*d/i);
+  const h = s.match(/(\d+)\s*h/i);
+  const m = s.match(/(\d+)\s*m(?!s)/i);
+  const sec = s.match(/(\d+)\s*s/i);
+  if (d) total += parseInt(d[1], 10) * 86400;
+  if (h) total += parseInt(h[1], 10) * 3600;
+  if (m) total += parseInt(m[1], 10) * 60;
+  if (sec) total += parseInt(sec[1], 10);
+  return total;
+}
+
+/** Parser de G-code compatível com Bambu Studio, OrcaSlicer, PrusaSlicer, SuperSlicer e Cura */
+function parseGcodeText(text, fileName) {
+  // Otimização: ler apenas cabeçalho (80KB) e rodapé (80KB), onde os slicers gravam metadados
+  const head = text.slice(0, 80000);
+  const tail = text.length > 80000 ? text.slice(-80000) : '';
+  const sample = head + '\n' + tail;
+
+  let seconds = 0;
+  let slicer = 'G-code Genérico';
+  if (/BambuStudio/i.test(sample)) slicer = 'Bambu Studio';
+  else if (/OrcaSlicer/i.test(sample)) slicer = 'OrcaSlicer';
+  else if (/PrusaSlicer/i.test(sample)) slicer = 'PrusaSlicer';
+  else if (/Cura_SteamEngine/i.test(sample)) slicer = 'Ultimaker Cura';
+
+  // 1. Tempo de impressão
+  const curaTime = sample.match(/^;TIME:(\d+)/m);
+  const prusaTime = sample.match(/estimated printing time[^=]*=\s*(.+)/i);
+  const bambuTime = sample.match(/total estimated time:\s*(.+)/i);
+  if (bambuTime) seconds = parseDurationToSeconds(bambuTime[1]);
+  else if (prusaTime) seconds = parseDurationToSeconds(prusaTime[1]);
+  else if (curaTime) seconds = parseInt(curaTime[1], 10);
+
+  // 2. Pesos (incluindo múltiplos extrusores separados por vírgula!)
+  const weights = [];
+  const multiGrams = sample.match(/filament used \[g\]\s*=\s*([0-9.,\s]+)/i)
+    || sample.match(/total filament weight \[g\]\s*:\s*([0-9.,\s]+)/i);
+
+  if (multiGrams) {
+    multiGrams[1].split(',').map(v => parseFloat(v.trim())).filter(v => v > 0).forEach((w, idx) => {
+      weights.push({ label: `Filamento #${idx + 1}`, weightGrams: Number(w.toFixed(2)), purgeGrams: 0 });
+    });
+  } else {
+    // Cura: ;Filament used: 12.345m (estimativa: ~2.98g por metro para PLA 1.75mm)
+    const curaMeters = sample.match(/;Filament used:\s*([0-9.]+)m/i);
+    if (curaMeters) {
+      const grams = parseFloat(curaMeters[1]) * 2.98;
+      weights.push({ label: 'Filamento (estimado de metros)', weightGrams: Number(grams.toFixed(2)), purgeGrams: 0 });
+    }
+  }
+
+  // Purga / Flush (Bambu/Orca)
+  const flushMatch = sample.match(/flush.*?\[g\]\s*[:=]\s*([0-9.]+)/i);
+  if (flushMatch && weights.length > 0) {
+    weights[0].purgeGrams = Number(parseFloat(flushMatch[1]).toFixed(2));
+  }
+
+  return {
+    slicer,
+    projectName: fileName.replace(/\.(gcode|gco|g|3mf)$/i, ''),
+    seconds,
+    materials: weights,
+    thumbDataUrl: ''
+  };
+}
+
+/** Parser de .3MF fatiado (Bambu Studio / OrcaSlicer / PrusaSlicer) */
+async function parse3mfFile(file) {
+  const buf = await file.arrayBuffer();
+  const zip = await readZipEntries(buf);
+
+  let seconds = 0;
+  let materials = [];
+  let slicer = 'Arquivo .3MF';
+  let thumbDataUrl = '';
+
+  // 1. Tentar extrair miniatura (plate_1.png ou thumbnail)
+  const thumbName = zip.list.find(n => /Metadata\/plate_1\.png$/i.test(n) || /thumbnail.*\.png$/i.test(n));
+  if (thumbName) {
+    const pngBytes = await zip.getBytes(thumbName);
+    if (pngBytes) {
+      const blob = new Blob([pngBytes], { type: 'image/png' });
+      thumbDataUrl = await new Promise(res => {
+        const fr = new FileReader();
+        fr.onload = () => res(fr.result);
+        fr.readAsDataURL(blob);
+      });
+    }
+  }
+
+  // 2. Ler Metadata/slice_info.config (XML padrão Bambu Studio / OrcaSlicer)
+  const sliceInfoName = zip.list.find(n => /Metadata\/slice_info\.config$/i.test(n));
+  if (sliceInfoName) {
+    const xmlStr = await zip.getText(sliceInfoName);
+    if (xmlStr) {
+      slicer = 'Bambu Studio / OrcaSlicer (.3MF)';
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xmlStr, 'application/xml');
+
+      // Tempo em segundos (soma de todas as placas, se houver mais de uma)
+      doc.querySelectorAll('metadata[key="prediction"]').forEach(el => {
+        seconds += parseInt(el.getAttribute('value') || '0', 10);
+      });
+
+      // Filamentos individuais (AMS)
+      const filNodes = doc.querySelectorAll('filament');
+      filNodes.forEach((f, idx) => {
+        const usedG = parseFloat(f.getAttribute('used_g') || '0');
+        const type = f.getAttribute('type') || 'PLA';
+        const color = f.getAttribute('color') || '';
+        if (usedG > 0) {
+          materials.push({
+            label: `${type} #${idx + 1}${color ? ' (' + color + ')' : ''}`,
+            weightGrams: Number(usedG.toFixed(2)),
+            purgeGrams: 0
+          });
+        }
+      });
+
+      // Fallback se não listou <filament> mas tem <metadata key="weight">
+      if (materials.length === 0) {
+        let totalW = 0;
+        doc.querySelectorAll('metadata[key="weight"]').forEach(el => {
+          totalW += parseFloat(el.getAttribute('value') || '0');
+        });
+        if (totalW > 0) {
+          materials.push({ label: 'Filamento .3MF', weightGrams: Number(totalW.toFixed(2)), purgeGrams: 0 });
+        }
+      }
+    }
+  }
+
+  // 3. Fallback: procurar gcode embutido no .3MF (ex: Metadata/plate_1.gcode)
+  if (seconds === 0 && materials.length === 0) {
+    const gcodeEntry = zip.list.find(n => /\.gcode$/i.test(n));
+    if (gcodeEntry) {
+      const gText = await zip.getText(gcodeEntry);
+      if (gText) {
+        const parsed = parseGcodeText(gText, file.name);
+        return { ...parsed, slicer: parsed.slicer + ' (.3MF)', thumbDataUrl };
+      }
+    }
+  }
+
+  return {
+    slicer,
+    projectName: file.name.replace(/\.3mf$/i, ''),
+    seconds,
+    materials,
+    thumbDataUrl
+  };
+}
+
+async function handleSlicerFile(file) {
+  if (!file) return;
+  try {
+    let result;
+    if (/\.3mf$/i.test(file.name)) {
+      result = await parse3mfFile(file);
+    } else {
+      const text = await file.text();
+      result = parseGcodeText(text, file.name);
+    }
+
+    if (result.seconds === 0 && result.materials.length === 0) {
+      showToast('Aviso: este arquivo não parece conter dados de fatiamento (use .3MF fatiado ou .GCODE).');
+    } else {
+      showToast(`Arquivo importado com sucesso (${result.slicer})!`);
+    }
+
+    // Preencher campos da calculadora
+    if (result.projectName) document.getElementById('proj-name').value = result.projectName;
+    if (result.seconds > 0) {
+      const hrs = Math.floor(result.seconds / 3600);
+      const mins = Math.round((result.seconds % 3600) / 60);
+      document.getElementById('time-hours').value = hrs;
+      document.getElementById('time-minutes').value = Math.min(59, mins);
+    }
+
+    if (result.materials.length > 0) {
+      const defaultSpool = state.inventory[0] || { id: '', pricePerKg: 120 };
+      calcMaterials = result.materials.map(m => ({
+        spoolId: defaultSpool.id,
+        label: m.label,
+        pricePerKg: defaultSpool.pricePerKg,
+        weightGrams: m.weightGrams,
+        purgeGrams: m.purgeGrams || 0
+      }));
+      renderMaterialsRows();
+    }
+
+    currentThumbDataUrl = result.thumbDataUrl || '';
+    const infoEl = document.getElementById('slicer-info');
+    const totalG = result.materials.reduce((a, b) => a + b.weightGrams + (b.purgeGrams || 0), 0);
+    const hrs = Math.floor(result.seconds / 3600);
+    const mins = Math.round((result.seconds % 3600) / 60);
+
+    infoEl.innerHTML = `
+      ${currentThumbDataUrl ? `<img src="${currentThumbDataUrl}" class="dropzone-thumb" alt="Preview 3D" />` : ''}
+      <div>
+        <div style="font-weight:700;color:var(--primary);">${esc(file.name)}</div>
+        <div>Fatiador: <strong>${esc(result.slicer)}</strong></div>
+        <div>Detectado: <strong>${hrs}h ${mins}min</strong> • <strong>${fmtNum(totalG, 1)}g</strong> em ${result.materials.length || 0} material(is)</div>
+      </div>
+    `;
+    infoEl.classList.add('visible');
+    recalculate();
+  } catch (err) {
+    console.error(err);
+    showToast('Erro ao ler arquivo: ' + err.message);
+  }
+}
+
+// ============================================================================
+// MÓDULO 3: MOTOR DE CÁLCULO FINANCEIRO (SEM ERROS DE MARGEM OU MARKETPLACE)
+// ============================================================================
+function applyRounding(value, mode) {
+  if (!isFinite(value) || value <= 0) return 0;
+  if (mode === '0.5') return Math.ceil(value * 2) / 2;
+  if (mode === '1') return Math.ceil(value);
+  if (mode === '90') return Math.floor(value) + 0.90;
+  return value;
+}
+
+/**
+ * Fórmula correta de Gross-up para Marketplaces:
+ * PreçoVenda = (ValorLiquidoAlvo + TaxaFixa + FreteExtra) / (1 - (Comissao% + Imposto%))
+ */
+function calcMarketplacePrice(targetNetRevenue, channel, totalCost, roundingMode) {
+  const pctSum = (channel.feePct + channel.taxPct) / 100;
+  if (pctSum >= 0.99) {
+    return { price: Infinity, fees: Infinity, netProfit: -Infinity, valid: false };
+  }
+  const rawPrice = (targetNetRevenue + channel.fixedFee + channel.extraShipping) / (1 - pctSum);
+  const price = applyRounding(rawPrice, roundingMode);
+  const fees = price * pctSum + channel.fixedFee + channel.extraShipping;
+  const netProfit = price - fees - totalCost;
+  return { price, fees, netProfit, valid: true };
+}
+
+function recalculate() {
+  const printerId = document.getElementById('proj-printer').value;
+  const printer = state.printers.find(p => p.id === printerId) || state.printers[0];
+  const qty = Math.max(1, parseInt(document.getElementById('proj-qty').value || '1', 10));
+  const qtyMode = document.getElementById('proj-qty-mode').value;
+  const multiplier = qtyMode === 'per_unit' ? qty : 1;
+
+  const hours = Math.max(0, parseFloat(document.getElementById('time-hours').value || '0'));
+  const minutes = Math.max(0, parseFloat(document.getElementById('time-minutes').value || '0'));
+  const totalPrintHours = (hours + minutes / 60) * multiplier;
+
+  const kwhPrice = Math.max(0, parseFloat(document.getElementById('energy-kwh').value || '0'));
+  const watts = Math.max(0, parseFloat(document.getElementById('printer-watts').value || '0'));
+  const laborMinutes = Math.max(0, parseFloat(document.getElementById('labor-minutes').value || '0')) * multiplier;
+  const laborRate = Math.max(0, parseFloat(document.getElementById('labor-rate').value || '0'));
+  const failureRate = Math.max(0, parseFloat(document.getElementById('failure-rate').value || '0'));
+  const overheadFixed = Math.max(0, parseFloat(document.getElementById('overhead-fixed').value || '0'));
+  const profitInput = Math.max(0, parseFloat(document.getElementById('profit-percent').value || '0'));
+  const directTaxPct = Math.max(0, parseFloat(document.getElementById('direct-tax').value || '0'));
+  const discountPct = Math.min(90, Math.max(0, parseFloat(document.getElementById('proj-discount').value || '0')));
+  const roundingMode = document.getElementById('price-rounding').value;
+
+  // 1. Custo de Materiais (Filamento/Resina + Purga)
+  let totalWeightGrams = 0;
+  let materialCost = 0;
+  calcMaterials.forEach(m => {
+    const g = (Math.max(0, m.weightGrams) + Math.max(0, m.purgeGrams)) * multiplier;
+    totalWeightGrams += g;
+    materialCost += (g / 1000) * Math.max(0, m.pricePerKg);
+  });
+
+  // 2. Energia Elétrica
+  const energyCost = (watts / 1000) * totalPrintHours * kwhPrice;
+
+  // 3. Depreciação + Manutenção da Impressora
+  const deprPerHour = printer && printer.lifespanHours > 0 ? printer.price / printer.lifespanHours : 0;
+  const maintPerHour = printer ? printer.maintPerHour : 0;
+  const machineCost = (deprPerHour + maintPerHour) * totalPrintHours;
+
+  // 4. Mão de Obra / Pós-Processamento
+  const laborCost = (laborMinutes / 60) * laborRate;
+
+  // 5. Extras (embalagem, parafusos, ímãs)
+  let extrasCost = 0;
+  calcExtras.forEach(ex => {
+    extrasCost += Math.max(0, ex.qty) * Math.max(0, ex.unitCost);
+  });
+
+  // 6. Risco de Falha (aplicado sobre os custos de impressão: material + energia + máquina)
+  const failureCost = (materialCost + energyCost + machineCost) * (failureRate / 100);
+
+  // Custo Total de Produção
+  const totalCost = materialCost + energyCost + machineCost + laborCost + extrasCost + failureCost + overheadFixed;
+
+  // 7. Cálculo de Preço Base (Markup vs Margem Real)
+  let basePriceBeforeTax = totalCost;
+  if (pricingMode === 'markup') {
+    basePriceBeforeTax = totalCost * (1 + profitInput / 100);
+  } else {
+    // Margem Real sobre o preço de venda: Preço = Custo / (1 - Margem%)
+    const clampedMargin = Math.min(95, profitInput) / 100;
+    basePriceBeforeTax = totalCost / (1 - clampedMargin);
+  }
+
+  // Aplicar desconto progressivo (se houver)
+  const discountedPrice = basePriceBeforeTax * (1 - discountPct / 100);
+
+  // Aplicar imposto de venda direta por gross-up
+  const directTaxDenom = Math.max(0.05, 1 - directTaxPct / 100);
+  const finalDirectPrice = applyRounding(discountedPrice / directTaxDenom, roundingMode);
+  const directTaxValue = finalDirectPrice * (directTaxPct / 100);
+  const netProfit = finalDirectPrice - directTaxValue - totalCost;
+  const unitPrice = finalDirectPrice / qty;
+
+  const realMarginPct = finalDirectPrice > 0 ? (netProfit / finalDirectPrice) * 100 : 0;
+  const realMarkupPct = totalCost > 0 ? (netProfit / totalCost) * 100 : 0;
+
+  // Payback da impressora (quantos lotes ou peças para pagar a máquina)
+  const profitPerUnit = netProfit / qty;
+  const paybackUnits = printer && profitPerUnit > 0 ? Math.ceil(printer.price / profitPerUnit) : null;
+
+  lastCalculation = {
+    projectName: document.getElementById('proj-name').value.trim() || 'Peça 3D',
+    clientName: document.getElementById('proj-client').value.trim(),
+    printerName: printer ? printer.name : '-',
+    qty,
+    leadTime: parseInt(document.getElementById('proj-leadtime').value || '0', 10),
+    notes: document.getElementById('proj-notes').value.trim(),
+    totalWeightGrams,
+    totalPrintHours,
+    materialCost,
+    energyCost,
+    machineCost,
+    laborCost,
+    extrasCost,
+    failureCost,
+    overheadFixed,
+    totalCost,
+    directTaxValue,
+    finalDirectPrice,
+    unitPrice,
+    netProfit,
+    realMarginPct,
+    realMarkupPct,
+    paybackUnits,
+    roundingMode,
+    // Receita líquida desejada (custo + lucro líquido) para replicar nos marketplaces
+    targetNetRevenue: totalCost + Math.max(0, netProfit)
+  };
+
+  renderSummary(lastCalculation);
+  renderMarketplacesTables(lastCalculation);
+}
+
+function renderSummary(c) {
+  document.getElementById('out-final-price').textContent = fmtBRL(c.finalDirectPrice);
+  document.getElementById('out-unit-sub').textContent = `Unitário: ${fmtBRL(c.unitPrice)} • ${c.qty} un. • ${fmtNum(c.totalWeightGrams, 1)}g • ${fmtNum(c.totalPrintHours, 1)}h`;
+  document.getElementById('out-total-cost').textContent = fmtBRL(c.totalCost);
+  document.getElementById('out-net-profit').textContent = fmtBRL(c.netProfit);
+  document.getElementById('out-margin-markup').textContent = `${fmtNum(c.realMarginPct, 1)}% / ${fmtNum(c.realMarkupPct, 0)}%`;
+  document.getElementById('out-payback').textContent = c.paybackUnits ? `${c.paybackUnits} un.` : 'Sem lucro';
+
+  // Barra de composição
+  const denom = Math.max(0.01, c.finalDirectPrice);
+  const segs = [
+    { val: c.materialCost, color: '#38bdf8' },
+    { val: c.energyCost, color: '#f59e0b' },
+    { val: c.machineCost, color: '#a855f7' },
+    { val: c.laborCost, color: '#ec4899' },
+    { val: c.extrasCost + c.failureCost + c.overheadFixed + c.directTaxValue, color: '#64748b' },
+    { val: Math.max(0, c.netProfit), color: '#22c55e' }
+  ];
+  document.getElementById('cost-bar').innerHTML = segs
+    .map(s => `<div style="width:${(s.val / denom) * 100}%;background:${s.color};"></div>`)
+    .join('');
+
+  document.getElementById('cost-breakdown').innerHTML = `
+    <li><span>Material (${fmtNum(c.totalWeightGrams, 1)}g)</span><strong>${fmtBRL(c.materialCost)}</strong></li>
+    <li><span>Energia Elétrica (${fmtNum(c.totalPrintHours, 2)}h)</span><strong>${fmtBRL(c.energyCost)}</strong></li>
+    <li><span>Depreciação + Manutenção</span><strong>${fmtBRL(c.machineCost)}</strong></li>
+    <li><span>Mão de Obra / Pós-Proc.</span><strong>${fmtBRL(c.laborCost)}</strong></li>
+    <li><span>Extras / Embalagem</span><strong>${fmtBRL(c.extrasCost)}</strong></li>
+    <li><span>Risco de Falha + Fixos</span><strong>${fmtBRL(c.failureCost + c.overheadFixed)}</strong></li>
+    ${c.directTaxValue > 0 ? `<li><span>Impostos Venda Direta</span><strong>${fmtBRL(c.directTaxValue)}</strong></li>` : ''}
+    <li class="total-row"><span>Custo Total</span><span>${fmtBRL(c.totalCost)}</span></li>
+  `;
+}
+
+// ============================================================================
+// MÓDULO 4: RENDERIZAÇÃO DE LINHAS DINÂMICAS & TABELAS (CRUDs)
+// ============================================================================
+function renderMaterialsRows() {
+  const container = document.getElementById('materials-list');
+  const spoolOptions = (selectedId) =>
+    `<option value="">Manual (sem estoque)</option>` +
+    state.inventory.map(s =>
+      `<option value="${s.id}" ${s.id === selectedId ? 'selected' : ''}>${esc(s.name)} (${fmtBRL(s.pricePerKg)}/kg)</option>`
+    ).join('');
+
+  container.innerHTML = calcMaterials.map((m, idx) => `
+    <div class="dynamic-row" data-idx="${idx}">
+      <div class="field">
+        <label>Carretel / Material</label>
+        <select class="mat-spool">${spoolOptions(m.spoolId)}</select>
+      </div>
+      <div class="field">
+        <label>Preço (R$/kg)</label>
+        <input type="number" class="mat-price" min="0" step="1" value="${m.pricePerKg}" />
+      </div>
+      <div class="field">
+        <label>Peso Peça (g)</label>
+        <input type="number" class="mat-weight" min="0" step="0.1" value="${m.weightGrams}" />
+      </div>
+      <div class="field">
+        <label>Purga/Sup. (g)</label>
+        <input type="number" class="mat-purge" min="0" step="0.1" value="${m.purgeGrams}" />
+      </div>
+      <button class="btn btn-sm btn-danger mat-remove" title="Remover" ${calcMaterials.length <= 1 ? 'disabled' : ''}>✕</button>
+    </div>
+  `).join('');
+
+  container.querySelectorAll('.dynamic-row').forEach(row => {
+    const idx = parseInt(row.dataset.idx, 10);
+    row.querySelector('.mat-spool').addEventListener('change', (e) => {
+      const sp = state.inventory.find(s => s.id === e.target.value);
+      calcMaterials[idx].spoolId = e.target.value;
+      if (sp) {
+        calcMaterials[idx].label = sp.name;
+        calcMaterials[idx].pricePerKg = sp.pricePerKg;
+        row.querySelector('.mat-price').value = sp.pricePerKg;
+      }
+      recalculate();
+    });
+    row.querySelector('.mat-price').addEventListener('input', (e) => { calcMaterials[idx].pricePerKg = parseFloat(e.target.value) || 0; recalculate(); });
+    row.querySelector('.mat-weight').addEventListener('input', (e) => { calcMaterials[idx].weightGrams = parseFloat(e.target.value) || 0; recalculate(); });
+    row.querySelector('.mat-purge').addEventListener('input', (e) => { calcMaterials[idx].purgeGrams = parseFloat(e.target.value) || 0; recalculate(); });
+    row.querySelector('.mat-remove').addEventListener('click', () => {
+      if (calcMaterials.length > 1) { calcMaterials.splice(idx, 1); renderMaterialsRows(); recalculate(); }
+    });
+  });
+}
+
+function renderExtrasRows() {
+  const container = document.getElementById('extras-list');
+  if (calcExtras.length === 0) {
+    container.innerHTML = `<div class="help-text">Nenhum item extra adicionado.</div>`;
+    return;
+  }
+  container.innerHTML = calcExtras.map((ex, idx) => `
+    <div class="extra-row" data-idx="${idx}">
+      <div class="field">
+        <label>Descrição do Item</label>
+        <input type="text" class="ex-name" value="${esc(ex.name)}" placeholder="Ex: Ímã neodímio" />
+      </div>
+      <div class="field">
+        <label>Qtd</label>
+        <input type="number" class="ex-qty" min="0" step="1" value="${ex.qty}" />
+      </div>
+      <div class="field">
+        <label>Custo Unit. (R$)</label>
+        <input type="number" class="ex-cost" min="0" step="0.1" value="${ex.unitCost}" />
+      </div>
+      <button class="btn btn-sm btn-danger ex-remove" title="Remover">✕</button>
+    </div>
+  `).join('');
+
+  container.querySelectorAll('.extra-row').forEach(row => {
+    const idx = parseInt(row.dataset.idx, 10);
+    row.querySelector('.ex-name').addEventListener('input', (e) => { calcExtras[idx].name = e.target.value; });
+    row.querySelector('.ex-qty').addEventListener('input', (e) => { calcExtras[idx].qty = parseFloat(e.target.value) || 0; recalculate(); });
+    row.querySelector('.ex-cost').addEventListener('input', (e) => { calcExtras[idx].unitCost = parseFloat(e.target.value) || 0; recalculate(); });
+    row.querySelector('.ex-remove').addEventListener('click', () => { calcExtras.splice(idx, 1); renderExtrasRows(); recalculate(); });
+  });
+}
+
+function renderPrinterSelect() {
+  const sel = document.getElementById('proj-printer');
+  const prev = sel.value;
+  sel.innerHTML = state.printers.map(p => `<option value="${p.id}">${esc(p.name)} (${p.type})</option>`).join('');
+  if (state.printers.some(p => p.id === prev)) sel.value = prev;
+  applySelectedPrinterDefaults();
+}
+
+function applySelectedPrinterDefaults() {
+  const p = state.printers.find(x => x.id === document.getElementById('proj-printer').value);
+  if (p) {
+    document.getElementById('printer-watts').value = p.watts;
+    document.getElementById('failure-rate').value = p.failureRate;
+  }
+}
+
+function renderMarketplacesTables(c) {
+  // Tabela compacta na sidebar
+  const quickBody = document.getElementById('quick-marketplaces-body');
+  quickBody.innerHTML = state.channels.map(ch => {
+    const res = calcMarketplacePrice(c.targetNetRevenue, ch, c.totalCost, c.roundingMode);
+    return `
+      <tr>
+        <td><strong>${esc(ch.name)}</strong></td>
+        <td>${ch.feePct + ch.taxPct}%${ch.fixedFee ? ` + ${fmtBRL(ch.fixedFee)}` : ''}</td>
+        <td><strong style="color:var(--primary);">${res.valid ? fmtBRL(res.price) : 'Inválido'}</strong></td>
+        <td style="color:var(--success);">${res.valid ? fmtBRL(res.netProfit) : '—'}</td>
+      </tr>
+    `;
+  }).join('');
+
+  // Tabela completa na aba Marketplaces
+  const fullBody = document.getElementById('marketplaces-table-body');
+  fullBody.innerHTML = state.channels.map(ch => {
+    const res = calcMarketplacePrice(c.targetNetRevenue, ch, c.totalCost, c.roundingMode);
+    return `
+      <tr>
+        <td><strong>${esc(ch.name)}</strong></td>
+        <td>${ch.feePct}%</td>
+        <td>${fmtBRL(ch.fixedFee)}</td>
+        <td>${ch.taxPct}%</td>
+        <td>${fmtBRL(ch.extraShipping)}</td>
+        <td><strong style="color:var(--primary);">${res.valid ? fmtBRL(res.price) : 'Taxas >= 100%'}</strong></td>
+        <td style="color:var(--success);">${res.valid ? fmtBRL(res.netProfit) : '—'}</td>
+        <td>
+          <button class="btn btn-sm" onclick="openChannelModal('${ch.id}')">Editar</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteChannel('${ch.id}')">Excluir</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderPrintersTable() {
+  const body = document.getElementById('printers-table-body');
+  body.innerHTML = state.printers.map(p => {
+    const depr = p.lifespanHours > 0 ? p.price / p.lifespanHours : 0;
+    return `
+      <tr>
+        <td><strong>${esc(p.name)}</strong></td>
+        <td><span class="badge ${p.type === 'SLA' ? 'badge-amber' : 'badge-blue'}">${esc(p.type)}</span></td>
+        <td>${p.watts} W</td>
+        <td>${fmtBRL(p.price)}</td>
+        <td>${p.lifespanHours} h</td>
+        <td>${fmtBRL(depr)}/h</td>
+        <td>${fmtBRL(p.maintPerHour)}/h</td>
+        <td>${p.failureRate}%</td>
+        <td>
+          <button class="btn btn-sm" onclick="openPrinterModal('${p.id}')">Editar</button>
+          <button class="btn btn-sm btn-danger" onclick="deletePrinter('${p.id}')">Excluir</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderInventoryTable() {
+  const body = document.getElementById('inventory-table-body');
+  body.innerHTML = state.inventory.map(s => {
+    const pct = s.totalGrams > 0 ? Math.min(100, Math.max(0, (s.remainingGrams / s.totalGrams) * 100)) : 0;
+    const barColor = pct < 20 ? 'var(--danger)' : pct < 45 ? 'var(--warning)' : 'var(--success)';
+    return `
+      <tr>
+        <td><span class="dot" style="background:${esc(s.color)};margin-right:6px;border:1px solid var(--border);"></span><strong>${esc(s.name)}</strong></td>
+        <td><span class="badge badge-blue">${esc(s.type)}</span></td>
+        <td>${esc(s.brand)}</td>
+        <td>${fmtBRL(s.pricePerKg)}</td>
+        <td>${fmtNum(s.remainingGrams, 0)}g / ${fmtNum(s.totalGrams, 0)}g</td>
+        <td>
+          <div class="stock-bar-bg"><div class="stock-bar-fill" style="width:${pct}%;background:${barColor};"></div></div>
+        </td>
+        <td>
+          <button class="btn btn-sm" onclick="openSpoolModal('${s.id}')">Editar</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteSpool('${s.id}')">Excluir</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderHistoryAndDashboard() {
+  const q = (document.getElementById('history-search').value || '').toLowerCase();
+  const filtered = state.history.filter(h =>
+    h.projectName.toLowerCase().includes(q) || (h.clientName || '').toLowerCase().includes(q)
+  );
+
+  // KPIs
+  const rev = state.history.reduce((a, b) => a + b.finalDirectPrice, 0);
+  const cost = state.history.reduce((a, b) => a + b.totalCost, 0);
+  const prof = state.history.reduce((a, b) => a + b.netProfit, 0);
+  document.getElementById('dash-count').textContent = state.history.length;
+  document.getElementById('dash-revenue').textContent = fmtBRL(rev);
+  document.getElementById('dash-cost').textContent = fmtBRL(cost);
+  document.getElementById('dash-profit').textContent = fmtBRL(prof);
+
+  const body = document.getElementById('history-table-body');
+  if (filtered.length === 0) {
+    body.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:1.5rem;">Nenhum projeto salvo ainda.</td></tr>`;
+    return;
+  }
+
+  body.innerHTML = filtered.map(h => `
+    <tr>
+      <td>${new Date(h.createdAt).toLocaleDateString('pt-BR')}</td>
+      <td><strong>${esc(h.projectName)}</strong></td>
+      <td>${esc(h.clientName || '—')}</td>
+      <td>${h.qty}</td>
+      <td>${fmtNum(h.totalWeightGrams, 0)}g • ${fmtNum(h.totalPrintHours, 1)}h</td>
+      <td>${fmtBRL(h.totalCost)}</td>
+      <td><strong style="color:var(--primary);">${fmtBRL(h.finalDirectPrice)}</strong></td>
+      <td style="color:var(--success);">${fmtBRL(h.netProfit)}</td>
+      <td>
+        <button class="btn btn-sm" onclick="loadHistoryProject('${h.id}')">Abrir</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteHistoryProject('${h.id}')">Excluir</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+// ============================================================================
+// MODAIS DE EDIÇÃO (MARKETPLACES, IMPRESSORAS, ESTOQUE)
+// ============================================================================
+function openModal(title, html) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = html;
+  document.getElementById('modal-backdrop').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modal-backdrop').classList.remove('open');
+}
+
+window.openChannelModal = (id = null) => {
+  const ch = state.channels.find(c => c.id === id) || { id: '', name: '', feePct: 15, fixedFee: 4, taxPct: 4, extraShipping: 0 };
+  openModal(id ? 'Editar Canal de Venda' : 'Novo Canal de Venda', `
+    <div class="form-grid">
+      <div class="field" style="grid-column:span 2;"><label>Nome do Canal</label><input id="m-ch-name" value="${esc(ch.name)}" placeholder="Ex: Amazon Handmade" /></div>
+      <div class="field"><label>Comissão (%)</label><input type="number" step="0.1" id="m-ch-fee" value="${ch.feePct}" /></div>
+      <div class="field"><label>Taxa Fixa (R$)</label><input type="number" step="0.1" id="m-ch-fixed" value="${ch.fixedFee}" /></div>
+      <div class="field"><label>Imposto (%)</label><input type="number" step="0.1" id="m-ch-tax" value="${ch.taxPct}" /></div>
+      <div class="field"><label>Frete / Extra Embutido (R$)</label><input type="number" step="0.5" id="m-ch-ship" value="${ch.extraShipping}" /></div>
+    </div>
+    <div style="margin-top:1rem;text-align:right;">
+      <button class="btn btn-primary" onclick="saveChannel('${id || ''}')">Salvar Canal</button>
+    </div>
+  `);
+};
+
+window.saveChannel = (id) => {
+  const data = {
+    id: id || uid('ch'),
+    name: document.getElementById('m-ch-name').value.trim() || 'Novo Canal',
+    feePct: parseFloat(document.getElementById('m-ch-fee').value) || 0,
+    fixedFee: parseFloat(document.getElementById('m-ch-fixed').value) || 0,
+    taxPct: parseFloat(document.getElementById('m-ch-tax').value) || 0,
+    extraShipping: parseFloat(document.getElementById('m-ch-ship').value) || 0
+  };
+  if (id) {
+    const idx = state.channels.findIndex(c => c.id === id);
+    if (idx >= 0) state.channels[idx] = data;
+  } else {
+    state.channels.push(data);
+  }
+  saveState(); closeModal(); recalculate(); showToast('Canal salvo!');
+};
+
+window.deleteChannel = (id) => {
+  if (state.channels.length <= 1) return showToast('Mantenha pelo menos 1 canal.');
+  state.channels = state.channels.filter(c => c.id !== id);
+  saveState(); recalculate(); showToast('Canal removido.');
+};
+
+window.openPrinterModal = (id = null) => {
+  const p = state.printers.find(x => x.id === id) || { id: '', name: '', type: 'FDM', watts: 150, price: 3000, lifespanHours: 4000, maintPerHour: 0.5, failureRate: 8 };
+  openModal(id ? 'Editar Impressora' : 'Nova Impressora', `
+    <div class="form-grid">
+      <div class="field" style="grid-column:span 2;"><label>Modelo</label><input id="m-pr-name" value="${esc(p.name)}" placeholder="Ex: Bambu Lab A1" /></div>
+      <div class="field"><label>Tipo</label><select id="m-pr-type"><option value="FDM" ${p.type==='FDM'?'selected':''}>FDM (Filamento)</option><option value="SLA" ${p.type==='SLA'?'selected':''}>SLA (Resina)</option></select></div>
+      <div class="field"><label>Potência Média (W)</label><input type="number" id="m-pr-watts" value="${p.watts}" /></div>
+      <div class="field"><label>Preço Compra (R$)</label><input type="number" id="m-pr-price" value="${p.price}" /></div>
+      <div class="field"><label>Vida Útil (horas)</label><input type="number" id="m-pr-life" value="${p.lifespanHours}" /></div>
+      <div class="field"><label>Manutenção (R$/h)</label><input type="number" step="0.05" id="m-pr-maint" value="${p.maintPerHour}" /></div>
+      <div class="field"><label>Taxa Falha Padrão (%)</label><input type="number" id="m-pr-fail" value="${p.failureRate}" /></div>
+    </div>
+    <div style="margin-top:1rem;text-align:right;">
+      <button class="btn btn-primary" onclick="savePrinter('${id || ''}')">Salvar Impressora</button>
+    </div>
+  `);
+};
+
+window.savePrinter = (id) => {
+  const data = {
+    id: id || uid('pr'),
+    name: document.getElementById('m-pr-name').value.trim() || 'Impressora 3D',
+    type: document.getElementById('m-pr-type').value,
+    watts: parseFloat(document.getElementById('m-pr-watts').value) || 0,
+    price: parseFloat(document.getElementById('m-pr-price').value) || 0,
+    lifespanHours: parseFloat(document.getElementById('m-pr-life').value) || 1000,
+    maintPerHour: parseFloat(document.getElementById('m-pr-maint').value) || 0,
+    failureRate: parseFloat(document.getElementById('m-pr-fail').value) || 0
+  };
+  if (id) {
+    const idx = state.printers.findIndex(x => x.id === id);
+    if (idx >= 0) state.printers[idx] = data;
+  } else {
+    state.printers.push(data);
+  }
+  saveState(); closeModal(); renderPrintersTable(); renderPrinterSelect(); recalculate(); showToast('Impressora salva!');
+};
+
+window.deletePrinter = (id) => {
+  if (state.printers.length <= 1) return showToast('Mantenha pelo menos 1 impressora.');
+  state.printers = state.printers.filter(x => x.id !== id);
+  saveState(); renderPrintersTable(); renderPrinterSelect(); recalculate(); showToast('Impressora removida.');
+};
+
+window.openSpoolModal = (id = null) => {
+  const s = state.inventory.find(x => x.id === id) || { id: '', name: '', type: 'PLA', brand: '', color: '#38bdf8', pricePerKg: 120, totalGrams: 1000, remainingGrams: 1000 };
+  openModal(id ? 'Editar Material' : 'Novo Material no Estoque', `
+    <div class="form-grid">
+      <div class="field" style="grid-column:span 2;"><label>Nome / Cor</label><input id="m-sp-name" value="${esc(s.name)}" placeholder="Ex: PLA Matte Azul" /></div>
+      <div class="field"><label>Tipo</label><input id="m-sp-type" value="${esc(s.type)}" placeholder="PLA, PETG, ABS, Resina" /></div>
+      <div class="field"><label>Marca</label><input id="m-sp-brand" value="${esc(s.brand)}" /></div>
+      <div class="field"><label>Cor Visual</label><input type="color" id="m-sp-color" value="${esc(s.color)}" style="height:38px;padding:2px;" /></div>
+      <div class="field"><label>Preço (R$/kg ou L)</label><input type="number" step="1" id="m-sp-price" value="${s.pricePerKg}" /></div>
+      <div class="field"><label>Peso Total (g/ml)</label><input type="number" id="m-sp-total" value="${s.totalGrams}" /></div>
+      <div class="field"><label>Restante (g/ml)</label><input type="number" id="m-sp-rem" value="${s.remainingGrams}" /></div>
+    </div>
+    <div style="margin-top:1rem;text-align:right;">
+      <button class="btn btn-primary" onclick="saveSpool('${id || ''}')">Salvar Material</button>
+    </div>
+  `);
+};
+
+window.saveSpool = (id) => {
+  const data = {
+    id: id || uid('sp'),
+    name: document.getElementById('m-sp-name').value.trim() || 'Filamento',
+    type: document.getElementById('m-sp-type').value.trim() || 'PLA',
+    brand: document.getElementById('m-sp-brand').value.trim() || '-',
+    color: document.getElementById('m-sp-color').value || '#38bdf8',
+    pricePerKg: parseFloat(document.getElementById('m-sp-price').value) || 0,
+    totalGrams: parseFloat(document.getElementById('m-sp-total').value) || 1000,
+    remainingGrams: parseFloat(document.getElementById('m-sp-rem').value) || 0
+  };
+  if (id) {
+    const idx = state.inventory.findIndex(x => x.id === id);
+    if (idx >= 0) state.inventory[idx] = data;
+  } else {
+    state.inventory.push(data);
+  }
+  saveState(); closeModal(); renderInventoryTable(); renderMaterialsRows(); recalculate(); showToast('Estoque atualizado!');
+};
+
+window.deleteSpool = (id) => {
+  state.inventory = state.inventory.filter(x => x.id !== id);
+  saveState(); renderInventoryTable(); renderMaterialsRows(); showToast('Material removido.');
+};
+
+// ============================================================================
+// MÓDULO 5: EXPORTADORES (PDF CLIENTE, PDF INTERNO, LINK, HTML, CSV, JSON, WHATSAPP)
+// ============================================================================
+
+function buildPublicQuotePayload() {
+  const c = lastCalculation;
+  return {
+    brand: state.settings.brand,
+    social: state.settings.social,
+    whatsapp: state.settings.whatsapp,
+    pix: state.settings.pix,
+    terms: state.settings.terms,
+    validityDays: state.settings.validityDays,
+    date: new Date().toLocaleDateString('pt-BR'),
+    projectName: c.projectName,
+    clientName: c.clientName || 'Cliente',
+    qty: c.qty,
+    unitPrice: c.unitPrice,
+    totalPrice: c.finalDirectPrice,
+    leadTime: c.leadTime,
+    notes: c.notes
+  };
+}
+
+function generateQuoteHtmlDocument(isInternal = false) {
+  const c = lastCalculation;
+  const s = state.settings;
+  const dateStr = new Date().toLocaleDateString('pt-BR');
+  const logoHtml = s.logoDataUrl ? `<img src="${s.logoDataUrl}" style="max-height:56px;max-width:160px;object-fit:contain;" />` : '';
+
+  const internalSection = isInternal ? `
+    <h3 style="margin-top:24px;border-bottom:1px solid #cbd5e1;padding-bottom:6px;">Ficha Técnica &amp; Custos Internos (Confidencial)</h3>
+    <table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:13px;">
+      <tr><td style="padding:6px;border-bottom:1px solid #e2e8f0;">Impressora</td><td style="padding:6px;border-bottom:1px solid #e2e8f0;text-align:right;">${esc(c.printerName)}</td></tr>
+      <tr><td style="padding:6px;border-bottom:1px solid #e2e8f0;">Peso / Tempo Total</td><td style="padding:6px;border-bottom:1px solid #e2e8f0;text-align:right;">${fmtNum(c.totalWeightGrams, 1)}g • ${fmtNum(c.totalPrintHours, 2)}h</td></tr>
+      <tr><td style="padding:6px;border-bottom:1px solid #e2e8f0;">Material</td><td style="padding:6px;border-bottom:1px solid #e2e8f0;text-align:right;">${fmtBRL(c.materialCost)}</td></tr>
+      <tr><td style="padding:6px;border-bottom:1px solid #e2e8f0;">Energia + Máquina</td><td style="padding:6px;border-bottom:1px solid #e2e8f0;text-align:right;">${fmtBRL(c.energyCost + c.machineCost)}</td></tr>
+      <tr><td style="padding:6px;border-bottom:1px solid #e2e8f0;">Mão de Obra + Extras + Risco</td><td style="padding:6px;border-bottom:1px solid #e2e8f0;text-align:right;">${fmtBRL(c.laborCost + c.extrasCost + c.failureCost + c.overheadFixed)}</td></tr>
+      <tr style="font-weight:700;background:#f8fafc;"><td style="padding:8px;">Custo Total de Produção</td><td style="padding:8px;text-align:right;">${fmtBRL(c.totalCost)}</td></tr>
+      <tr style="font-weight:700;color:#15803d;"><td style="padding:8px;">Lucro Líquido (${fmtNum(c.realMarginPct, 1)}% margem)</td><td style="padding:8px;text-align:right;">${fmtBRL(c.netProfit)}</td></tr>
+    </table>
+  ` : '';
+
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Orçamento - ${esc(c.projectName)}</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 0; padding: 32px; background: #fff; }
+    .box { max-width: 760px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; }
+    .top { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0284c7; padding-bottom: 16px; margin-bottom: 20px; }
+    .title { font-size: 22px; font-weight: 800; color: #0284c7; }
+    .meta { font-size: 13px; color: #475569; text-align: right; }
+    table.items { width: 100%; border-collapse: collapse; margin: 18px 0; }
+    table.items th { background: #f1f5f9; text-align: left; padding: 10px; font-size: 12px; text-transform: uppercase; color: #475569; }
+    table.items td { padding: 12px 10px; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
+    .total-box { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px; padding: 16px; display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
+    .total-val { font-size: 26px; font-weight: 800; color: #0284c7; }
+    .footer { margin-top: 24px; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+    @media print { body { padding: 0; } .box { border: none; } }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="top">
+      <div style="display:flex;align-items:center;gap:14px;">
+        ${logoHtml}
+        <div>
+          <div class="title">${esc(s.brand)}</div>
+          <div style="font-size:13px;color:#475569;">${esc(s.social)} ${s.whatsapp ? '• WhatsApp: ' + esc(s.whatsapp) : ''}</div>
+        </div>
+      </div>
+      <div class="meta">
+        <div><strong>${isInternal ? 'FICHA INTERNA' : 'ORÇAMENTO COMERCIAL'}</strong></div>
+        <div>Data: ${dateStr}</div>
+        <div>Validade: ${s.validityDays} dias</div>
+      </div>
+    </div>
+
+    <div style="font-size:14px;margin-bottom:14px;">
+      <strong>Cliente:</strong> ${esc(c.clientName || 'Não informado')} &nbsp;|&nbsp;
+      <strong>Prazo estimado:</strong> ${c.leadTime} dia(s) úteis
+    </div>
+
+    <table class="items">
+      <thead>
+        <tr>
+          <th>Descrição do Produto</th>
+          <th>Qtd</th>
+          <th>Valor Unitário</th>
+          <th style="text-align:right;">Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <strong>${esc(c.projectName)}</strong>
+            ${c.notes ? `<div style="font-size:12px;color:#475569;margin-top:4px;">${esc(c.notes)}</div>` : ''}
+          </td>
+          <td>${c.qty}</td>
+          <td>${fmtBRL(c.unitPrice)}</td>
+          <td style="text-align:right;font-weight:700;">${fmtBRL(c.finalDirectPrice)}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="total-box">
+      <div>
+        <div style="font-size:12px;text-transform:uppercase;color:#475569;">Valor Total do Orçamento</div>
+        ${s.pix ? `<div style="font-size:12px;color:#0369a1;margin-top:2px;">Chave Pix: <strong>${esc(s.pix)}</strong></div>` : ''}
+      </div>
+      <div class="total-val">${fmtBRL(c.finalDirectPrice)}</div>
+    </div>
+
+    ${internalSection}
+
+    <div class="footer">${esc(s.terms)}</div>
+  </div>
+</body>
+</html>`;
+}
+
+function openPrintPdf(isInternal) {
+  const html = generateQuoteHtmlDocument(isInternal);
+  const win = window.open('', '_blank', 'width=860,height=720');
+  if (!win) return showToast('Permita pop-ups no navegador para gerar o PDF.');
+  win.document.write(html);
+  win.document.close();
+  win.focus();
+  setTimeout(() => win.print(), 300);
+}
+
+function downloadFile(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportWhatsApp() {
+  const c = lastCalculation;
+  const s = state.settings;
+  const msg = s.waTemplate
+    .replaceAll('{marca}', s.brand)
+    .replaceAll('{cliente}', c.clientName || 'tudo bem')
+    .replaceAll('{projeto}', c.projectName)
+    .replaceAll('{qtd}', c.qty)
+    .replaceAll('{unitario}', fmtBRL(c.unitPrice))
+    .replaceAll('{total}', fmtBRL(c.finalDirectPrice))
+    .replaceAll('{prazo}', c.leadTime)
+    .replaceAll('{obs}', c.notes ? `Observações: ${c.notes}` : '');
+
+  navigator.clipboard?.writeText(msg).catch(() => {});
+  const phone = (s.whatsapp || '').replace(/\D/g, '');
+  const waUrl = phone
+    ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+    : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+
+  showToast('Mensagem copiada! Abrindo WhatsApp...');
+  window.open(waUrl, '_blank');
+}
+
+function copyShareableClientLink() {
+  const payload = buildPublicQuotePayload();
+  // Codifica UTF-8 seguro em Base64 no hash da URL (sem custos internos!)
+  const json = JSON.stringify(payload);
+  const b64 = btoa(unescape(encodeURIComponent(json)));
+  const url = `${location.origin}${location.pathname}#orcamento=${b64}`;
+  navigator.clipboard?.writeText(url).then(() => {
+    showToast('Link do cliente copiado! (Sem custos internos)');
+  }).catch(() => {
+    prompt('Copie o link do orçamento:', url);
+  });
+}
+
+function exportHistoryCsv() {
+  if (state.history.length === 0) return showToast('Nenhum projeto no histórico para exportar.');
+  // BOM UTF-8 (\uFEFF) + ponto-e-vírgula (;) para abrir perfeito no Excel PT-BR!
+  const header = ['Data', 'Projeto', 'Cliente', 'Impressora', 'Qtd', 'Peso(g)', 'Tempo(h)', 'Custo(R$)', 'PrecoVenda(R$)', 'Lucro(R$)', 'Margem(%)'];
+  const rows = state.history.map(h => [
+    new Date(h.createdAt).toLocaleDateString('pt-BR'),
+    `"${(h.projectName || '').replace(/"/g, '""')}"`,
+    `"${(h.clientName || '').replace(/"/g, '""')}"`,
+    `"${(h.printerName || '').replace(/"/g, '""')}"`,
+    h.qty,
+    h.totalWeightGrams.toFixed(1).replace('.', ','),
+    h.totalPrintHours.toFixed(2).replace('.', ','),
+    h.totalCost.toFixed(2).replace('.', ','),
+    h.finalDirectPrice.toFixed(2).replace('.', ','),
+    h.netProfit.toFixed(2).replace('.', ','),
+    h.realMarginPct.toFixed(1).replace('.', ',')
+  ]);
+  const csv = '\uFEFF' + [header.join(';'), ...rows.map(r => r.join(';'))].join('\r\n');
+  downloadFile(csv, `historico-calc3d-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8;');
+  showToast('CSV exportado para Excel!');
+}
+
+// Salvar & Reabrir do Histórico
+function saveProjectToHistory() {
+  const c = lastCalculation;
+  const record = {
+    id: uid('hist'),
+    createdAt: new Date().toISOString(),
+    ...c,
+    snapshot: {
+      printerId: document.getElementById('proj-printer').value,
+      qtyMode: document.getElementById('proj-qty-mode').value,
+      discount: document.getElementById('proj-discount').value,
+      hours: document.getElementById('time-hours').value,
+      minutes: document.getElementById('time-minutes').value,
+      laborMinutes: document.getElementById('labor-minutes').value,
+      profitPercent: document.getElementById('profit-percent').value,
+      pricingMode,
+      materials: structuredClone(calcMaterials),
+      extras: structuredClone(calcExtras)
+    }
+  };
+
+  // Baixa opcional de estoque
+  if (document.getElementById('chk-deduct-stock').checked) {
+    const qtyMode = document.getElementById('proj-qty-mode').value;
+    const mult = qtyMode === 'per_unit' ? c.qty : 1;
+    calcMaterials.forEach(m => {
+      if (!m.spoolId) return;
+      const sp = state.inventory.find(x => x.id === m.spoolId);
+      if (sp) {
+        const used = (m.weightGrams + m.purgeGrams) * mult;
+        sp.remainingGrams = Math.max(0, sp.remainingGrams - used);
+      }
+    });
+    renderInventoryTable();
+  }
+
+  state.history.unshift(record);
+  saveState();
+  renderHistoryAndDashboard();
+  showToast('Projeto salvo no histórico!');
+}
+
+window.loadHistoryProject = (id) => {
+  const h = state.history.find(x => x.id === id);
+  if (!h || !h.snapshot) return;
+  const sn = h.snapshot;
+  document.getElementById('proj-name').value = h.projectName;
+  document.getElementById('proj-client').value = h.clientName || '';
+  document.getElementById('proj-qty').value = h.qty;
+  document.getElementById('proj-leadtime').value = h.leadTime || 3;
+  document.getElementById('proj-notes').value = h.notes || '';
+  if (state.printers.some(p => p.id === sn.printerId)) document.getElementById('proj-printer').value = sn.printerId;
+  document.getElementById('proj-qty-mode').value = sn.qtyMode;
+  document.getElementById('proj-discount').value = sn.discount;
+  document.getElementById('time-hours').value = sn.hours;
+  document.getElementById('time-minutes').value = sn.minutes;
+  document.getElementById('labor-minutes').value = sn.laborMinutes;
+  document.getElementById('profit-percent').value = sn.profitPercent;
+  pricingMode = sn.pricingMode || 'markup';
+  calcMaterials = structuredClone(sn.materials);
+  calcExtras = structuredClone(sn.extras);
+  syncPricingModeButtons();
+  renderMaterialsRows();
+  renderExtrasRows();
+  recalculate();
+  switchTab('calc');
+  showToast('Projeto carregado na calculadora!');
+};
+
+window.deleteHistoryProject = (id) => {
+  state.history = state.history.filter(x => x.id !== id);
+  saveState();
+  renderHistoryAndDashboard();
+  showToast('Projeto removido do histórico.');
+};
+
+// ============================================================================
+// DETECÇÃO DE LINK DE ORÇAMENTO DO CLIENTE (#orcamento=...)
+// ============================================================================
+function checkClientQuoteHash() {
+  if (!location.hash.startsWith('#orcamento=')) return false;
+  try {
+    const b64 = location.hash.slice('#orcamento='.length);
+    const data = JSON.parse(decodeURIComponent(escape(atob(b64))));
+    document.getElementById('app-shell').style.display = 'none';
+    const view = document.getElementById('client-quote-view');
+    view.classList.add('active');
+    view.innerHTML = `
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div style="font-size:1.3rem;font-weight:800;color:var(--primary);">${esc(data.brand)}</div>
+            <div class="help-text">${esc(data.social || '')}</div>
+          </div>
+          <div style="text-align:right;font-size:0.82rem;color:var(--text-muted);">
+            <div><strong>ORÇAMENTO</strong></div>
+            <div>Data: ${esc(data.date)} • Validade: ${data.validityDays} dias</div>
+          </div>
+        </div>
+        <p style="margin-bottom:1rem;">Olá, <strong>${esc(data.clientName)}</strong>! Confira os detalhes do seu orçamento:</p>
+        <div class="price-hero">
+          <div class="label">${esc(data.projectName)} (${data.qty} un.)</div>
+          <div class="value">${fmtBRL(data.totalPrice)}</div>
+          <div class="sub">Valor unitário: ${fmtBRL(data.unitPrice)} • Prazo estimado: ${data.leadTime} dia(s)</div>
+        </div>
+        ${data.notes ? `<p style="margin-bottom:0.8rem;"><strong>Observações:</strong> ${esc(data.notes)}</p>` : ''}
+        ${data.pix ? `<p style="margin-bottom:0.8rem;"><strong>Chave Pix:</strong> <code>${esc(data.pix)}</code></p>` : ''}
+        <p class="help-text" style="margin-bottom:1rem;">${esc(data.terms || '')}</p>
+        <div class="btn-group">
+          <button class="btn btn-primary" onclick="window.print()">Imprimir / Salvar PDF</button>
+          <a class="btn" href="${location.pathname}" onclick="location.hash='';location.reload();">Abrir Calculadora Completa</a>
+        </div>
+      </div>
+    `;
+    return true;
+  } catch (e) {
+    console.error('Link de orçamento inválido:', e);
+    return false;
+  }
+}
+
+// ============================================================================
+// INICIALIZAÇÃO & EVENT LISTENERS
+// ============================================================================
+function switchTab(tabId) {
+  document.querySelectorAll('#main-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabId));
+}
+
+function syncPricingModeButtons() {
+  document.querySelectorAll('#pricing-mode-toggle button').forEach(b => {
+    b.classList.toggle('active', b.dataset.mode === pricingMode);
+  });
+  document.getElementById('profit-label').textContent =
+    pricingMode === 'markup' ? 'Markup sobre Custo (%)' : 'Margem Real sobre Venda (%)';
+}
+
+function loadSettingsIntoForm() {
+  const s = state.settings;
+  document.getElementById('set-brand').value = s.brand;
+  document.getElementById('set-whatsapp').value = s.whatsapp;
+  document.getElementById('set-social').value = s.social;
+  document.getElementById('set-pix').value = s.pix;
+  document.getElementById('set-validity').value = s.validityDays;
+  document.getElementById('set-kwh').value = s.defaultKwh;
+  document.getElementById('set-labor-rate').value = s.defaultLaborRate;
+  document.getElementById('set-terms').value = s.terms;
+  document.getElementById('set-wa-template').value = s.waTemplate;
+
+  document.getElementById('energy-kwh').value = s.defaultKwh;
+  document.getElementById('labor-rate').value = s.defaultLaborRate;
+}
+
+function init() {
+  document.documentElement.setAttribute('data-theme', state.theme || 'dark');
+  if (checkClientQuoteHash()) return;
+
+  // Navegação por abas
+  document.querySelectorAll('#main-tabs button').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  // Tema
+  document.getElementById('btn-theme').addEventListener('click', () => {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    saveState();
+  });
+
+  // Dropzone .3MF / .GCODE
+  const dz = document.getElementById('slicer-dropzone');
+  const fi = document.getElementById('slicer-file-input');
+  dz.addEventListener('click', () => fi.click());
+  fi.addEventListener('change', (e) => handleSlicerFile(e.target.files[0]));
+  dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+  dz.addEventListener('drop', (e) => {
+    e.preventDefault(); dz.classList.remove('dragover');
+    handleSlicerFile(e.dataTransfer.files[0]);
+  });
+
+  // Toggle Markup vs Margem
+  document.querySelectorAll('#pricing-mode-toggle button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      pricingMode = btn.dataset.mode;
+      syncPricingModeButtons();
+      recalculate();
+    });
+  });
+
+  // Recalcular ao alterar qualquer input da calculadora
+  const calcInputs = [
+    'proj-name', 'proj-client', 'proj-qty', 'proj-qty-mode', 'proj-discount', 'proj-leadtime',
+    'time-hours', 'time-minutes', 'energy-kwh', 'printer-watts', 'labor-minutes', 'labor-rate',
+    'failure-rate', 'overhead-fixed', 'profit-percent', 'direct-tax', 'price-rounding', 'proj-notes'
+  ];
+  calcInputs.forEach(id => {
+    document.getElementById(id).addEventListener('input', recalculate);
+    document.getElementById(id).addEventListener('change', recalculate);
+  });
+
+  document.getElementById('proj-printer').addEventListener('change', () => {
+    applySelectedPrinterDefaults();
+    recalculate();
+  });
+
+  // Botões dinâmicos
+  document.getElementById('btn-add-material').addEventListener('click', () => {
+    const sp = state.inventory[0] || { id: '', name: 'Filamento Extra', pricePerKg: 120 };
+    calcMaterials.push({ spoolId: sp.id, label: sp.name, pricePerKg: sp.pricePerKg, weightGrams: 20, purgeGrams: 5 });
+    renderMaterialsRows(); recalculate();
+  });
+
+  document.getElementById('btn-add-extra').addEventListener('click', () => {
+    calcExtras.push({ name: 'Item Extra', qty: 1, unitCost: 1.0 });
+    renderExtrasRows(); recalculate();
+  });
+
+  document.getElementById('btn-reset-calc').addEventListener('click', () => {
+    document.getElementById('proj-name').value = 'Peça 3D Personalizada';
+    document.getElementById('proj-client').value = '';
+    document.getElementById('proj-qty').value = 1;
+    document.getElementById('proj-discount').value = 0;
+    document.getElementById('time-hours').value = 1;
+    document.getElementById('time-minutes').value = 0;
+    document.getElementById('labor-minutes').value = 10;
+    document.getElementById('overhead-fixed').value = 0;
+    document.getElementById('proj-notes').value = '';
+    document.getElementById('slicer-info').classList.remove('visible');
+    const sp = state.inventory[0] || { id: '', name: 'Filamento', pricePerKg: 120 };
+    calcMaterials = [{ spoolId: sp.id, label: sp.name, pricePerKg: sp.pricePerKg, weightGrams: 50, purgeGrams: 0 }];
+    calcExtras = [];
+    renderMaterialsRows(); renderExtrasRows(); recalculate();
+    showToast('Campos reiniciados.');
+  });
+
+  // Ações de salvamento & exportação
+  document.getElementById('btn-save-project').addEventListener('click', saveProjectToHistory);
+  document.getElementById('btn-export-whatsapp').addEventListener('click', exportWhatsApp);
+  document.getElementById('btn-pdf-client').addEventListener('click', () => openPrintPdf(false));
+  document.getElementById('btn-pdf-internal').addEventListener('click', () => openPrintPdf(true));
+  document.getElementById('btn-share-link').addEventListener('click', copyShareableClientLink);
+  document.getElementById('btn-export-html').addEventListener('click', () => {
+    const html = generateQuoteHtmlDocument(false);
+    const slug = (lastCalculation.projectName || 'orcamento').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    downloadFile(html, `orcamento-${slug}.html`, 'text/html;charset=utf-8;');
+    showToast('Arquivo HTML de orçamento baixado!');
+  });
+
+  // CRUD Buttons
+  document.getElementById('btn-new-channel').addEventListener('click', () => openChannelModal(null));
+  document.getElementById('btn-new-printer').addEventListener('click', () => openPrinterModal(null));
+  document.getElementById('btn-new-spool').addEventListener('click', () => openSpoolModal(null));
+  document.getElementById('modal-close').addEventListener('click', closeModal);
+  document.getElementById('modal-backdrop').addEventListener('click', (e) => { if (e.target.id === 'modal-backdrop') closeModal(); });
+
+  // Histórico
+  document.getElementById('history-search').addEventListener('input', renderHistoryAndDashboard);
+  document.getElementById('btn-export-csv').addEventListener('click', exportHistoryCsv);
+
+  // Ajustes & Backup
+  document.getElementById('set-logo-file').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const fr = new FileReader();
+    fr.onload = () => { state.settings.logoDataUrl = fr.result; saveState(); showToast('Logo carregada!'); };
+    fr.readAsDataURL(f);
+  });
+
+  document.getElementById('btn-save-settings').addEventListener('click', () => {
+    state.settings.brand = document.getElementById('set-brand').value.trim() || 'Meu Estúdio 3D';
+    state.settings.whatsapp = document.getElementById('set-whatsapp').value.trim();
+    state.settings.social = document.getElementById('set-social').value.trim();
+    state.settings.pix = document.getElementById('set-pix').value.trim();
+    state.settings.validityDays = parseInt(document.getElementById('set-validity').value, 10) || 7;
+    state.settings.defaultKwh = parseFloat(document.getElementById('set-kwh').value) || 0.92;
+    state.settings.defaultLaborRate = parseFloat(document.getElementById('set-labor-rate').value) || 35;
+    state.settings.terms = document.getElementById('set-terms').value.trim();
+    state.settings.waTemplate = document.getElementById('set-wa-template').value;
+    document.getElementById('energy-kwh').value = state.settings.defaultKwh;
+    document.getElementById('labor-rate').value = state.settings.defaultLaborRate;
+    saveState(); recalculate(); showToast('Ajustes salvos com sucesso!');
+  });
+
+  document.getElementById('btn-backup-export').addEventListener('click', () => {
+    downloadFile(JSON.stringify(state, null, 2), `backup-calc3d-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+    showToast('Backup JSON baixado!');
+  });
+
+  document.getElementById('input-backup-import').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const parsed = JSON.parse(await f.text());
+      if (!parsed.printers || !parsed.channels) throw new Error('Estrutura JSON inválida.');
+      state = { ...structuredClone(DEFAULT_STATE), ...parsed };
+      saveState();
+      location.reload();
+    } catch (err) {
+      showToast('Erro ao importar backup: ' + err.message);
+    }
+  });
+
+  document.getElementById('btn-factory-reset').addEventListener('click', () => {
+    if (!confirm('Isso apagará seus dados salvos e restaurará os padrões. Continuar?')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    location.reload();
+  });
+
+  // Render inicial
+  loadSettingsIntoForm();
+  renderPrinterSelect();
+  renderPrintersTable();
+  renderInventoryTable();
+  renderMaterialsRows();
+  renderExtrasRows();
+  renderHistoryAndDashboard();
+  recalculate();
+}
+
+init();
+</script>
+</body>
+</html>

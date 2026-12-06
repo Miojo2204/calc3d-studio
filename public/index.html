@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0f19" />
+  <title>Calc3D Studio App — Precificação &amp; Parâmetros 3D</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+
+<div id="client-quote-view"></div>
+
+<div id="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">3D</div>
+      <div>
+        <div>Calc3D Studio</div>
+        <div style="font-size:0.71rem;color:var(--text-muted);font-weight:500;">App PWA + API de Parâmetros</div>
+      </div>
+    </div>
+
+    <nav class="tabs" id="main-tabs">
+      <button class="active" data-tab="calc">Calculadora</button>
+      <button data-tab="marketplaces">Marketplaces</button>
+      <button data-tab="printers">Impressoras</button>
+      <button data-tab="inventory">Filamentos</button>
+      <button data-tab="products">Produtos</button>
+      <button data-tab="api">Parâmetros &amp; API</button>
+      <button data-tab="settings">Configurações</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <span class="sync-pill" id="sync-status" title="Status de sincronização com o servidor local">
+        <span class="sync-dot"></span>
+        <span id="sync-text">Conectando...</span>
+      </span>
+      <button class="btn btn-sm btn-primary" id="btn-install-pwa" style="display:none;">Instalar App</button>
+      <button class="btn btn-sm" id="btn-sync-now" title="Recarregar parâmetros do servidor">Sincronizar</button>
+      <button class="btn btn-sm" id="btn-theme">Tema</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- =================================================================
+         ABA 1: CALCULADORA (APENAS VALORES ALTERADOS COM FREQUÊNCIA)
+         ================================================================= -->
+    <section class="tab-panel active" id="tab-calc">
+      <div class="calc-grid">
+        <div>
+          <!-- IMPORTAÇÃO .3MF / .GCODE -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Importar .3MF fatiado ou .GCODE</div>
+              <span class="badge badge-blue">Bambu / Orca / Prusa / Cura</span>
+            </div>
+            <div class="dropzone" id="slicer-dropzone">
+              <input type="file" id="slicer-file-input" accept=".gcode,.gco,.g,.3mf" hidden />
+              <div style="font-weight:700;">Arraste ou toque para selecionar .3MF / .GCODE</div>
+              <div class="help-text">Extrai tempo, múltiplos filamentos (AMS), purga e miniatura automaticamente.</div>
+              <div class="dropzone-info" id="slicer-info"></div>
+            </div>
+          </div>
+
+          <!-- PRODUTO E IMPRESSORA -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Produto &amp; Impressora</div>
+              <button class="btn btn-sm" id="btn-reset-calc">Limpar</button>
+            </div>
+            <div class="form-grid">
+              <div class="field" style="grid-column: span 2;">
+                <label>Nome do Produto</label>
+                <input type="text" id="proj-name" value="Peça 3D Personalizada" />
+              </div>
+              <div class="field">
+                <label>Impressora</label>
+                <select id="proj-printer"></select>
+              </div>
+              <div class="field">
+                <label>Quantidade</label>
+                <input type="number" id="proj-qty" min="1" value="1" />
+              </div>
+              <div class="field">
+                <label>Modo de Quantidade</label>
+                <select id="proj-qty-mode">
+                  <option value="per_plate">Tempo/Peso já é do lote</option>
+                  <option value="per_unit">Multiplicar por peça</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Prazo (dias)</label>
+                <input type="number" id="proj-leadtime" min="0" value="3" />
+              </div>
+            </div>
+          </div>
+
+          <!-- FILAMENTOS / MATERIAIS -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Filamentos / Materiais (AMS)</div>
+              <button class="btn btn-sm btn-primary" id="btn-add-material">+ Adicionar Filamento</button>
+            </div>
+            <div id="materials-list"></div>
+          </div>
+
+          <!-- 4. TEMPO DE IMPRESSÃO E MÃO DE OBRA -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Tempo de Impressão</div>
+              <span class="help-text" style="margin:0;">Energia e hora técnica em Configurações</span>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label>Horas de Impressão</label><input type="number" id="time-hours" min="0" value="3" /></div>
+              <div class="field"><label>Minutos de Impressão</label><input type="number" id="time-minutes" min="0" max="59" value="30" /></div>
+              <div class="field"><label>Mão de Obra (min)</label><input type="number" id="labor-minutes" min="0" value="15" /></div>
+            </div>
+          </div>
+
+          <!-- ITENS EXTRAS -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Itens Extras (Embalagem / Ferragens)</div>
+              <button class="btn btn-sm btn-primary" id="btn-add-extra">+ Adicionar Extra</button>
+            </div>
+            <div id="extras-list"></div>
+          </div>
+
+          <!-- LUCRO DESEJADO (COM SLIDERS) & ARREDONDAMENTO -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Lucro Desejado &amp; Arredondamento</div>
+              <div class="segmented" id="pricing-mode-toggle">
+                <button type="button" data-mode="markup" class="active">Lucro Desejado (%)</button>
+                <button type="button" data-mode="margin">Margem Real (%)</button>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field" style="grid-column: span 2;">
+                <label id="profit-label">Lucro Desejado sobre Custo (%)</label>
+                <input type="number" id="profit-percent" min="0" max="1000" value="100" />
+                <div class="slider-wrap">
+                  <div class="slider-header">
+                    <span>Ajuste rápido (Slider)</span>
+                    <span id="profit-slider-badge">100%</span>
+                  </div>
+                  <input type="range" id="profit-slider" class="touch-slider" min="0" max="400" step="5" value="100" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Desconto (%)</label>
+                <input type="number" id="proj-discount" min="0" max="90" step="1" value="0" />
+                <div class="slider-wrap">
+                  <div class="slider-header">
+                    <span>Desconto</span>
+                    <span id="discount-slider-badge">0%</span>
+                  </div>
+                  <input type="range" id="discount-slider" class="touch-slider" min="0" max="50" step="1" value="0" />
+                </div>
+              </div>
+            </div>
+
+            <div class="field" style="margin-top:0.85rem;">
+              <label>Observações do Produto (opcional)</label>
+              <textarea id="proj-notes" rows="2" placeholder="Detalhes da peça, cor, acabamento..."></textarea>
+            </div>
+
+            <!-- OPÇÃO ARREDONDAR PREÇO NO FINAL -->
+            <div class="field" style="margin-top:0.85rem;padding-top:0.75rem;border-top:1px solid var(--border);">
+              <label>Arredondar Preço Final</label>
+              <select id="price-rounding">
+                <option value="none">Não arredondar (Exato — R$ 0,01)</option>
+                <option value="0.5">Arredondar para múltiplo de R$ 0,50</option>
+                <option value="1">Arredondar para múltiplo de R$ 1,00</option>
+                <option value="5">Arredondar para múltiplo de R$ 5,00</option>
+                <option value="90">Preço psicológico (terminar em ,90)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- COLUNA DIREITA: RESUMO & FINALIZAÇÃO -->
+        <aside class="sticky-summary">
+          <div class="card">
+            <div class="price-hero">
+              <div class="label">Preço Sugerido (Venda Direta)</div>
+              <div class="value" id="out-final-price">R$ 0,00</div>
+              <div class="sub" id="out-unit-sub">Unitário: R$ 0,00</div>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi"><div class="k-label">Custo Total</div><div class="k-val" id="out-total-cost">R$ 0,00</div></div>
+              <div class="kpi"><div class="k-label">Lucro Líquido</div><div class="k-val positive" id="out-net-profit">R$ 0,00</div></div>
+              <div class="kpi"><div class="k-label">Margem / Lucro</div><div class="k-val" id="out-margin-markup">0% / 0%</div></div>
+              <div class="kpi"><div class="k-label">Payback Máquina</div><div class="k-val warning" id="out-payback">—</div></div>
+            </div>
+
+            <div class="cost-bar" id="cost-bar"></div>
+            <div class="legend">
+              <span><i class="dot" style="background:#38bdf8"></i>Material</span>
+              <span><i class="dot" style="background:#f59e0b"></i>Energia</span>
+              <span><i class="dot" style="background:#a855f7"></i>Máquina</span>
+              <span><i class="dot" style="background:#ec4899"></i>Mão de Obra</span>
+              <span><i class="dot" style="background:#64748b"></i>Extras/Risco</span>
+              <span><i class="dot" style="background:#22c55e"></i>Lucro</span>
+            </div>
+            <ul class="breakdown-list" id="cost-breakdown"></ul>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Marketplaces (Gross-up)</div>
+              <span class="badge badge-green">Sincronizado</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Canal</th><th>Taxas</th><th>Preço</th><th>Lucro</th></tr></thead>
+                <tbody id="quick-marketplaces-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- SALVAR PRODUTO & FINALIZAR ORÇAMENTO / PDF -->
+          <div class="card">
+            <div class="card-header"><div class="card-title">Finalizar &amp; Salvar Produto</div></div>
+            <div class="btn-group" style="margin-bottom:0.6rem;">
+              <button class="btn btn-primary" id="btn-open-pdf-editor">Editar &amp; Gerar PDF</button>
+              <button class="btn btn-success" id="btn-save-project">Salvar em Produtos</button>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-sm" id="btn-export-whatsapp">WhatsApp</button>
+              <button class="btn btn-sm" id="btn-share-link">Link Cliente</button>
+            </div>
+            <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.78rem;color:var(--text-muted);margin-top:0.65rem;cursor:pointer;">
+              <input type="checkbox" id="chk-deduct-stock" />
+              Dar baixa automática no estoque ao salvar produto
+            </label>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ABA 2: MARKETPLACES -->
+    <section class="tab-panel" id="tab-marketplaces">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Canais de Venda &amp; Marketplaces</div>
+          <button class="btn btn-primary btn-sm" id="btn-new-channel">+ Novo Canal</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Canal</th><th>Comissão</th><th>Taxa Fixa</th><th>Imposto</th><th>Frete</th><th>Preço</th><th>Lucro</th><th>Ações</th></tr></thead>
+            <tbody id="marketplaces-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 3: IMPRESSORAS -->
+    <section class="tab-panel" id="tab-printers">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Perfis de Impressoras</div>
+          <button class="btn btn-primary btn-sm" id="btn-new-printer">+ Nova Impressora</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Modelo</th><th>Tipo</th><th>Watts</th><th>Compra</th><th>Vida Útil</th><th>Deprec./h</th><th>Manut./h</th><th>Falha</th><th>Ações</th></tr></thead>
+            <tbody id="printers-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 4: FILAMENTOS / ESTOQUE -->
+    <section class="tab-panel" id="tab-inventory">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Estoque de Filamentos &amp; Resinas</div>
+          <button class="btn btn-primary btn-sm" id="btn-new-spool">+ Novo Filamento</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Material</th><th>Tipo</th><th>Marca</th><th>Preço/kg</th><th>Restante</th><th>Nível</th><th>Ações</th></tr></thead>
+            <tbody id="inventory-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 5: PRODUTOS (ANTIGO HISTÓRICO) -->
+    <section class="tab-panel" id="tab-products">
+      <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-bottom:1rem;">
+        <div class="kpi"><div class="k-label">Produtos Cadastrados</div><div class="k-val" id="dash-count">0</div></div>
+        <div class="kpi"><div class="k-label">Faturamento Estimado</div><div class="k-val" id="dash-revenue">R$ 0,00</div></div>
+        <div class="kpi"><div class="k-label">Custo Total</div><div class="k-val" id="dash-cost">R$ 0,00</div></div>
+        <div class="kpi"><div class="k-label">Lucro Acumulado</div><div class="k-val positive" id="dash-profit">R$ 0,00</div></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Catálogo de Produtos Salvos</div>
+          <div class="btn-group">
+            <input type="text" id="history-search" placeholder="Buscar produto ou cliente..." style="background:var(--bg-input);border:1px solid var(--border);color:var(--text);padding:0.35rem 0.6rem;border-radius:6px;font-size:0.82rem;" />
+            <button class="btn btn-sm btn-success" id="btn-export-csv">Exportar CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Data</th><th>Produto</th><th>Cliente</th><th>Qtd</th><th>Peso / Tempo</th><th>Custo</th><th>Venda</th><th>Lucro</th><th>Ações</th></tr></thead>
+            <tbody id="history-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 6: PARÂMETROS & API REST -->
+    <section class="tab-panel" id="tab-api">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Endpoints da API Local</div>
+          <button class="btn btn-sm btn-primary" id="btn-test-api-params">Testar GET /api/params</button>
+        </div>
+        <p class="help-text" style="margin-bottom:0.85rem;">
+          Todos os parâmetros ficam gravados em <code>data/params.json</code> no servidor.
+        </p>
+        <div id="api-endpoints-list"></div>
+        <pre id="api-test-output" class="code-editor" style="min-height:140px;margin-top:0.75rem;display:none;"></pre>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Editor Direto de Parâmetros (JSON ao vivo)</div>
+          <div class="btn-group">
+            <button class="btn btn-sm" id="btn-reload-json">Recarregar</button>
+            <button class="btn btn-sm btn-primary" id="btn-apply-json">Salvar JSON no Servidor</button>
+          </div>
+        </div>
+        <textarea id="raw-params-editor" class="code-editor" spellcheck="false"></textarea>
+      </div>
+    </section>
+
+    <!-- ABA 7: CONFIGURAÇÕES (ENERGIA, MÃO DE OBRA, LOJA E BACKUP) -->
+    <section class="tab-panel" id="tab-settings">
+      <!-- BLOCO MOVIDO DA CALCULADORA: ENERGIA & MÃO DE OBRA -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Energia Elétrica, Mão de Obra &amp; Custos Fixos</div>
+          <button class="btn btn-primary btn-sm" id="btn-save-ops-settings">Salvar Custos</button>
+        </div>
+        <p class="help-text" style="margin-bottom:0.85rem;">
+          Estes valores são aplicados automaticamente em todos os cálculos da calculadora.
+        </p>
+        <div class="form-grid">
+          <div class="field"><label>Tarifa de Energia (R$/kWh)</label><input type="number" step="0.01" min="0" id="set-kwh" /></div>
+          <div class="field"><label>Valor Hora Técnica / Mão de Obra (R$/h)</label><input type="number" step="1" min="0" id="set-labor-rate" /></div>
+          <div class="field"><label>Taxa de Risco / Falha Padrão (%)</label><input type="number" step="1" min="0" max="100" id="set-failure-rate" /></div>
+          <div class="field"><label>Custo Fixo Rateado por Projeto (R$)</label><input type="number" step="0.5" min="0" id="set-overhead-fixed" /></div>
+          <div class="field"><label>Imposto Venda Direta (%)</label><input type="number" step="0.1" min="0" max="50" id="set-direct-tax" /></div>
+        </div>
+      </div>
+
+      <!-- DADOS DO ESTÚDIO / PDF -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Dados do Estúdio / Loja (Usados no PDF e WhatsApp)</div>
+          <button class="btn btn-primary btn-sm" id="btn-save-settings">Salvar Dados da Loja</button>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label>Nome do Estúdio / Marca</label><input id="set-brand" /></div>
+          <div class="field"><label>WhatsApp (com DDD)</label><input id="set-whatsapp" placeholder="5511999999999" /></div>
+          <div class="field"><label>Instagram / Site</label><input id="set-social" /></div>
+          <div class="field"><label>Chave Pix</label><input id="set-pix" /></div>
+          <div class="field"><label>Validade do Orçamento (dias)</label><input type="number" id="set-validity" min="1" /></div>
+          <div class="field"><label>Logo do Estúdio (PNG/JPG)</label><input type="file" id="set-logo-file" accept="image/*" /></div>
+        </div>
+        <div class="field" style="margin-top:0.75rem;"><label>Rodapé / Termos Padrão do PDF</label><textarea id="set-terms" rows="2"></textarea></div>
+        <div class="field" style="margin-top:0.75rem;"><label>Template WhatsApp</label><textarea id="set-wa-template" rows="4"></textarea></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">Backup &amp; Restauração</div></div>
+        <div class="btn-group">
+          <button class="btn btn-primary" id="btn-backup-export">Exportar Backup (.json)</button>
+          <label class="btn" style="cursor:pointer;">
+            Importar Backup (.json)
+            <input type="file" id="input-backup-import" accept=".json" hidden />
+          </label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- NAVEGAÇÃO INFERIOR PARA CELULAR -->
+  <nav class="mobile-nav" id="mobile-tabs">
+    <button class="active" data-tab="calc">Calc</button>
+    <button data-tab="products">Produtos</button>
+    <button data-tab="inventory">Filamentos</button>
+    <button data-tab="marketplaces">Canais</button>
+    <button data-tab="settings">Config</button>
+  </nav>
+</div>
+
+<!-- MODAL GENÉRICO (CRUDs) -->
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal">
+    <div class="card-header">
+      <div class="card-title" id="modal-title">Editar</div>
+      <button class="btn btn-sm" id="modal-close">Fechar</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<!-- MODAL DEDICADO: FINALIZAR & EDITAR PDF DO ORÇAMENTO -->
+<div class="modal-backdrop" id="pdf-modal-backdrop">
+  <div class="modal" style="max-width:700px;">
+    <div class="card-header">
+      <div class="card-title">Finalizar Orçamento &amp; Personalizar PDF</div>
+      <button class="btn btn-sm" id="pdf-modal-close">Fechar</button>
+    </div>
+
+    <div class="form-grid">
+      <div class="field" style="grid-column: span 2;">
+        <label>Nome do Cliente (apenas na finalização)</label>
+        <input type="text" id="pdf-client-name" placeholder="Ex: João Silva" />
+      </div>
+      <div class="field">
+        <label>Título do Documento</label>
+        <input type="text" id="pdf-doc-title" value="ORÇAMENTO COMERCIAL" />
+      </div>
+      <div class="field">
+        <label>Cor de Destaque do PDF</label>
+        <input type="color" id="pdf-accent-color" value="#0284c7" style="height:38px;padding:2px;" />
+      </div>
+    </div>
+
+    <!-- FOTO DO PRODUTO NO PDF -->
+    <div class="field" style="margin-top:0.85rem;">
+      <label>Foto do Produto no PDF</label>
+      <div class="btn-group">
+        <label class="btn btn-sm btn-primary" style="cursor:pointer;">
+          Enviar Foto do Produto
+          <input type="file" id="pdf-product-photo-input" accept="image/*" hidden />
+        </label>
+        <button class="btn btn-sm" id="btn-use-3mf-thumb" type="button">Usar miniatura do .3MF</button>
+        <button class="btn btn-sm btn-danger" id="btn-clear-product-photo" type="button">Remover Foto</button>
+      </div>
+      <div class="photo-preview-box" id="pdf-photo-preview-box" style="display:none;">
+        <img id="pdf-photo-preview-img" alt="Foto do produto" />
+        <div class="help-text" style="margin:0;">Esta foto aparecerá ao lado da descrição do produto no PDF enviado ao cliente.</div>
+      </div>
+    </div>
+
+    <!-- LOGO DO ESTÚDIO NO PDF -->
+    <div class="field" style="margin-top:0.85rem;">
+      <label>Logo do Estúdio no PDF</label>
+      <div class="btn-group">
+        <label class="btn btn-sm" style="cursor:pointer;">
+          Trocar Logo do Estúdio
+          <input type="file" id="pdf-studio-logo-input" accept="image/*" hidden />
+        </label>
+        <span class="help-text" id="pdf-logo-status" style="align-self:center;margin:0;"></span>
+      </div>
+    </div>
+
+    <!-- INFORMAÇÕES QUE VÃO APARECER NO PDF -->
+    <div style="margin-top:0.9rem;">
+      <label style="font-size:0.78rem;font-weight:700;color:var(--text-muted);">Escolha quais informações entram no PDF:</label>
+      <div class="check-grid">
+        <label class="check-item"><input type="checkbox" id="pdf-chk-logo" checked /> Logo do Estúdio</label>
+        <label class="check-item"><input type="checkbox" id="pdf-chk-photo" checked /> Foto do Produto</label>
+        <label class="check-item"><input type="checkbox" id="pdf-chk-client" checked /> Nome do Cliente</label>
+        <label class="check-item"><input type="checkbox" id="pdf-chk-leadtime" checked /> Prazo de Entrega</label>
+        <label class="check-item"><input type="checkbox" id="pdf-chk-pix" checked /> Chave Pix</label>
+        <label class="check-item"><input type="checkbox" id="pdf-chk-unit" checked /> Valor Unitário</label>
+        <label class="check-item"><input type="checkbox" id="pdf-chk-notes" checked /> Observações</label>
+        <label class="check-item"><input type="checkbox" id="pdf-chk-terms" checked /> Termos / Rodapé</label>
+        <label class="check-item"><input type="checkbox" id="pdf-chk-internal" /> Custos Internos (Ficha Técnica)</label>
+      </div>
+    </div>
+
+    <div class="btn-group" style="margin-top:1rem;justify-content:flex-end;">
+      <button class="btn btn-sm" id="pdf-btn-save-prefs">Salvar Preferências do PDF</button>
+      <button class="btn btn-sm" id="pdf-btn-download-html">Baixar HTML</button>
+      <button class="btn btn-success" id="pdf-btn-whatsapp">WhatsApp</button>
+      <button class="btn btn-primary" id="pdf-btn-generate">Gerar / Imprimir PDF</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>
