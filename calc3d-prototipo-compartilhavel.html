@@ -2408,20 +2408,47 @@ async function handleAuthSubmit() {
   }
 }
 
+function toBase64Url(str) {
+  return utf8ToBase64(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(b64url) {
+  let b64 = b64url.replace(/-/g, '+').replace(/_/g, '/');
+  while (b64.length % 4) b64 += '=';
+  return base64ToUtf8(b64);
+}
+
+function syncGhConfigFromInputs() {
+  const repoEl = document.getElementById('gh-repo');
+  if (!repoEl) return;
+  saveGhConfig({
+    repo: repoEl.value.trim() || DEFAULT_GH_CONFIG.repo,
+    branch: document.getElementById('gh-branch').value.trim() || 'main',
+    path: document.getElementById('gh-path').value.trim() || DEFAULT_GH_CONFIG.path,
+    token: document.getElementById('gh-token').value.trim(),
+    autoPush: document.getElementById('gh-auto-push').checked
+  });
+}
+
 function buildPhonePairingUrl() {
+  syncGhConfigFromInputs();
   const payload = {
     s: authSession ? { username: authSession.username, displayName: authSession.displayName, token: authSession.token || '' } : null,
     g: { repo: ghConfig.repo, branch: ghConfig.branch, path: getEffectiveGhPath(), token: ghConfig.token, autoPush: ghConfig.autoPush }
   };
-  const b64 = utf8ToBase64(JSON.stringify(payload));
-  return `${location.origin}${location.pathname}#conectar=${encodeURIComponent(b64)}`;
+  const b64url = toBase64Url(JSON.stringify(payload));
+  // Se estiver aberto em localhost/file://, usa automaticamente o link público do GitHub Pages para abrir no celular!
+  const isLocalOrFile = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  const baseUrl = isLocalOrFile ? 'https://miojo2204.github.io/calc3d-studio/' : `${location.origin}${location.pathname}`;
+  return `${baseUrl}#conectar=${b64url}`;
 }
 
 async function checkPhonePairingHash() {
   if (!location.hash.startsWith('#conectar=')) return false;
   try {
-    const raw = decodeURIComponent(location.hash.slice('#conectar='.length));
-    const data = JSON.parse(base64ToUtf8(raw));
+    const raw = location.hash.slice('#conectar='.length).trim();
+    const jsonStr = raw.includes('%') ? base64ToUtf8(decodeURIComponent(raw)) : fromBase64Url(raw);
+    const data = JSON.parse(jsonStr);
     if (data.g) saveGhConfig(data.g);
     if (data.s) saveAuthSession(data.s);
     // Remove o hash da barra de endereços imediatamente por segurança
@@ -2429,7 +2456,8 @@ async function checkPhonePairingHash() {
     await pullFromGitHub(true);
     showToast(authSession?.username ? `Celular conectado à conta @${authSession.username}!` : 'Sincronização conectada no celular!');
     return true;
-  } catch {
+  } catch (e) {
+    console.error('Erro ao parear:', e);
     return false;
   }
 }
@@ -2758,11 +2786,18 @@ async function init() {
   // Pareamento em 1 toque para o celular
   document.getElementById('btn-pair-phone-link').addEventListener('click', () => {
     const url = buildPhonePairingUrl();
-    navigator.clipboard?.writeText(url).then(() => showToast('Link de pareamento copiado! Abra no celular.')).catch(() => prompt('Copie e abra no celular:', url));
+    navigator.clipboard?.writeText(url).then(() => showToast('Link de pareamento copiado! Cole no seu WhatsApp e abra no celular.')).catch(() => prompt('Copie e abra no celular:', url));
   });
   document.getElementById('btn-pair-phone-wa').addEventListener('click', () => {
     const url = buildPhonePairingUrl();
-    window.open(`https://wa.me/?text=${encodeURIComponent('Abrir minha conta Calc3D Studio no celular:\n' + url)}`, '_blank');
+    navigator.clipboard?.writeText(url).catch(() => {});
+    const ph = (state.settings.whatsapp || '').replace(/\D/g, '');
+    const msg = `Abrir minha conta Calc3D Studio no celular:\n${url}`;
+    const waLink = ph
+      ? `https://api.whatsapp.com/send?phone=${ph}&text=${encodeURIComponent(msg)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+    showToast('Link copiado e abrindo WhatsApp...');
+    window.open(waLink, '_blank');
   });
 }
 
