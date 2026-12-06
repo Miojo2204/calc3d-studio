@@ -26,8 +26,26 @@ DATA_DIR = BASE_DIR / "data"
 DATA_FILE = DATA_DIR / "params.json"
 ACCOUNTS_DIR = DATA_DIR / "accounts"
 USERS_FILE = DATA_DIR / "users.json"
+SESSIONS_FILE = DATA_DIR / "sessions.json"
 
-SESSIONS = {}  # token -> username
+
+def load_sessions() -> dict:
+    if not SESSIONS_FILE.exists():
+        return {}
+    try:
+        return json.loads(SESSIONS_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def save_sessions(sessions: dict) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = SESSIONS_FILE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(sessions, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(SESSIONS_FILE)
+
+
+SESSIONS = load_sessions()  # token -> username
 
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 mimetypes.add_type("application/javascript", ".js")
@@ -256,6 +274,7 @@ class Calc3DHandler(BaseHTTPRequestHandler):
                     write_data(initial_state, username)
                     token = secrets.token_urlsafe(32)
                     SESSIONS[token] = username
+                    save_sessions(SESSIONS)
                     return self._send_json(201, {"token": token, "user": {"username": username, "displayName": display_name}})
 
                 if item_id == "login" and method == "POST":
@@ -268,6 +287,7 @@ class Calc3DHandler(BaseHTTPRequestHandler):
                         return self._send_json(401, {"error": "Usuário ou senha incorretos."})
                     token = secrets.token_urlsafe(32)
                     SESSIONS[token] = username
+                    save_sessions(SESSIONS)
                     return self._send_json(200, {"token": token, "user": {"username": username, "displayName": u.get("displayName", username)}})
 
                 if item_id == "me" and method == "GET":
@@ -281,6 +301,7 @@ class Calc3DHandler(BaseHTTPRequestHandler):
                     auth = self.headers.get("Authorization", "")
                     if auth.startswith("Bearer "):
                         SESSIONS.pop(auth[7:].strip(), None)
+                        save_sessions(SESSIONS)
                     return self._send_json(200, {"ok": True})
 
             username = self._current_user()
