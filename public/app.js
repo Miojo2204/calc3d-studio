@@ -29,10 +29,24 @@ function saveAuthSession(sess) {
   else localStorage.removeItem(AUTH_SESSION_KEY);
 }
 function loadGhConfig() {
-  try { return { ...DEFAULT_GH_CONFIG, ...JSON.parse(localStorage.getItem(GH_SYNC_KEY) || '{}') }; } catch { return { ...DEFAULT_GH_CONFIG }; }
+  try {
+    const saved = JSON.parse(localStorage.getItem(GH_SYNC_KEY) || '{}');
+    // Auto-migra do repo público antigo para o repo privado
+    if (saved.repo === 'Miojo2204/calc3d-studio') saved.repo = DEFAULT_GH_CONFIG.repo;
+    return { ...DEFAULT_GH_CONFIG, ...saved };
+  } catch {
+    return { ...DEFAULT_GH_CONFIG };
+  }
 }
+function cleanGhToken(t) {
+  return String(t || '').trim().replace(/^Bearer\s+/i, '').replace(/^token\s+/i, '').replace(/\s+/g, '');
+}
+
 function saveGhConfig(cfg) {
-  ghConfig = { ...DEFAULT_GH_CONFIG, ...cfg };
+  const cleaned = { ...DEFAULT_GH_CONFIG, ...cfg };
+  if (cleaned.repo === 'Miojo2204/calc3d-studio') cleaned.repo = DEFAULT_GH_CONFIG.repo;
+  cleaned.token = cleanGhToken(cleaned.token);
+  ghConfig = cleaned;
   localStorage.setItem(GH_SYNC_KEY, JSON.stringify(ghConfig));
 }
 function getActiveCacheKey() {
@@ -196,10 +210,15 @@ function getEffectiveGhPath() {
 
 async function fetchJsonFromGitHub(filePath) {
   if (!ghConfig.repo || !filePath) return null;
-  if (ghConfig.token) {
+  const token = cleanGhToken(ghConfig.token);
+  if (token) {
     const url = `https://api.github.com/repos/${ghConfig.repo}/contents/${filePath}?ref=${encodeURIComponent(ghConfig.branch)}`;
     const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${ghConfig.token}`, Accept: 'application/vnd.github+json' },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28'
+      },
       cache: 'no-store'
     });
     if (!res.ok) return null;
@@ -213,11 +232,16 @@ async function fetchJsonFromGitHub(filePath) {
 }
 
 async function putJsonToGitHub(filePath, obj, commitMsg) {
-  if (!ghConfig.token || !ghConfig.repo) return { ok: false, error: 'Token não configurado' };
+  const token = cleanGhToken(ghConfig.token);
+  if (!token || !ghConfig.repo) return { ok: false, error: 'Token não configurado' };
   const apiUrl = `https://api.github.com/repos/${ghConfig.repo}/contents/${filePath}`;
   let sha = undefined;
   const check = await fetch(`${apiUrl}?ref=${encodeURIComponent(ghConfig.branch)}`, {
-    headers: { Authorization: `Bearer ${ghConfig.token}`, Accept: 'application/vnd.github+json' },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    },
     cache: 'no-store'
   });
   if (check.ok) {
@@ -227,8 +251,9 @@ async function putJsonToGitHub(filePath, obj, commitMsg) {
   const putRes = await fetch(apiUrl, {
     method: 'PUT',
     headers: {
-      Authorization: `Bearer ${ghConfig.token}`,
+      Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({

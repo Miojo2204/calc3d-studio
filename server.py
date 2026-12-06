@@ -6,13 +6,17 @@ Calc3D Studio — Servidor Local & API REST com Sistema de Contas (Python 3 Puro
 - Mantém data/params.json como conta padrão / compatibilidade total
 """
 
+import base64
 import hashlib
 import json
 import mimetypes
 import os
 import re
 import secrets
+import shutil
 import socket
+import subprocess
+import threading
 import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,6 +24,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 PORT = int(os.environ.get("PORT", "3030"))
+PRIVATE_GH_REPO = "Miojo2204/calc3d-dados-privados"
+GH_EXE = shutil.which("gh") or r"C:\Program Files\GitHub CLI\gh.exe"
 BASE_DIR = Path(__file__).resolve().parent
 PUBLIC_DIR = BASE_DIR / "public"
 DATA_DIR = BASE_DIR / "data"
@@ -96,12 +102,46 @@ def read_data(username: str | None = None) -> dict:
     return json.loads(target.read_text(encoding="utf-8"))
 
 
+def _sync_file_to_private_repo_bg(rel_path: str, data: dict, msg: str) -> None:
+    """Envia backup/sync para o repositório PRIVADO usando o gh CLI já autenticado."""
+    if not Path(GH_EXE).exists():
+        return
+    try:
+        # 1. Verifica SHA atual (se já existir)
+        sha = None
+        res_get = subprocess.run(
+            [GH_EXE, "api", f"repos/{PRIVATE_GH_REPO}/contents/{rel_path}"],
+            capture_output=True, text=True, timeout=15
+        )
+        if res_get.returncode == 0:
+            sha = json.loads(res_get.stdout).get("sha")
+        # 2. Envia atualização em Base64
+        b64 = base64.b64encode(json.dumps(data, indent=2, ensure_ascii=False).encode("utf-8")).decode("ascii")
+        cmd = [
+            GH_EXE, "api", "-X", "PUT", f"repos/{PRIVATE_GH_REPO}/contents/{rel_path}",
+            "-f", f"message={msg}",
+            "-f", f"content={b64}",
+        ]
+        if sha:
+            cmd += ["-f", f"sha={sha}"]
+        subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+    except Exception as exc:
+        print(f"[GH Private Sync] Aviso: {exc}")
+
+
+def sync_private_repo_async(rel_path: str, data: dict, msg: str) -> None:
+    threading.Thread(target=_sync_file_to_private_repo_bg, args=(rel_path, data, msg), daemon=True).start()
+
+
 def write_data(data: dict, username: str | None = None) -> None:
     target = get_data_file(username)
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     tmp.replace(target)
+    # Sincroniza automaticamente no repositório PRIVADO via gh CLI (sem precisar de token no navegador!)
+    rel_path = f"data/accounts/{username}.json" if username else "data/accounts/miojo2204.json"
+    sync_private_repo_async(rel_path, data, f"Sync desktop ({username or 'miojo2204'})")
 
 
 def calculate_via_api(inp: dict, state: dict) -> dict:

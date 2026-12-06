@@ -568,9 +568,9 @@
         </div>
         <div class="field" style="grid-column:span 2;">
           <label>Chave de Acesso Privada (GitHub Token — somente para seu repositório privado)</label>
-          <input type="password" id="gh-token" placeholder="github_pat_... (salvo só no seu navegador)" />
+          <input type="password" id="gh-token" autocomplete="new-password" data-lpignore="true" placeholder="github_pat_... (opcional no App Desktop)" />
           <div class="help-text">
-            Crie em <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" style="color:var(--primary);">github.com/settings/personal-access-tokens/new</a> → selecione apenas <strong>calc3d-dados-privados</strong> → permissão <strong>Contents: Read and write</strong>.
+            Gere sua chave em 1 clique: <a href="https://github.com/settings/tokens/new?scopes=repo&description=Calc3D-Privado" target="_blank" style="color:var(--primary);font-weight:700;">Gerar Token GitHub (já vem marcado "repo")</a> → role até o final → clique em <strong>Generate token</strong> e cole aqui.
           </div>
         </div>
       </div>
