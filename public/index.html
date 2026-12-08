@@ -72,12 +72,15 @@
           <div class="sheet-section">
             <div class="section-top">
               <div class="section-label"><span class="section-icon">◫</span> Produto</div>
-              <button class="btn btn-sm" id="btn-reset-calc">Limpar</button>
+              <div class="btn-group">
+                <button class="btn btn-sm" id="btn-restore-session" style="display:none;" title="Recuperar valores preenchidos na última sessão">↺ Última sessão</button>
+                <button class="btn btn-sm" id="btn-reset-calc" title="Limpar campos da calculadora">Limpar</button>
+              </div>
             </div>
             <div class="form-grid">
               <div class="field" style="grid-column: span 2;">
                 <label>Nome do Produto</label>
-                <input type="text" id="proj-name" value="Peça 3D Personalizada" placeholder="Ex: Suporte de Controle PS5" />
+                <input type="text" id="proj-name" value="" placeholder="Digite o nome da peça (ex: Suporte de Controle PS5)" />
               </div>
               <div class="field">
                 <label>Impressora</label>
@@ -87,7 +90,7 @@
                 <label>Quantidade</label>
                 <div class="stepper">
                   <button type="button" id="btn-qty-minus" aria-label="Diminuir quantidade">−</button>
-                  <input type="number" id="proj-qty" min="1" value="1" />
+                  <input type="number" id="proj-qty" min="1" value="" placeholder="1" />
                   <button type="button" id="btn-qty-plus" aria-label="Aumentar quantidade">+</button>
                 </div>
               </div>
@@ -121,12 +124,17 @@
           <div class="sheet-section">
             <div class="section-top">
               <div class="section-label"><span class="section-icon">◷</span> Tempo</div>
-              <span class="help-text" style="margin:0;">kWh e hora técnica em Configurações</span>
+              <span class="help-text" style="margin:0;">Formato h:min (ex: 1:20 ou 0:32) • kWh em Configurações</span>
             </div>
             <div class="form-grid">
-              <div class="field"><label>Horas de Impressão</label><input type="number" id="time-hours" min="0" value="3" /></div>
-              <div class="field"><label>Minutos</label><input type="number" id="time-minutes" min="0" max="59" value="30" /></div>
-              <div class="field"><label>Mão de Obra (min)</label><input type="number" id="labor-minutes" min="0" value="15" /></div>
+              <div class="field">
+                <label>Tempo de Impressão (h:min)</label>
+                <input type="text" id="print-time" inputmode="numeric" value="" placeholder="Ex: 1:20 ou 0:32" autocomplete="off" />
+              </div>
+              <div class="field">
+                <label>Mão de Obra (min)</label>
+                <input type="number" id="labor-minutes" min="0" value="" placeholder="Minutos de acabamento (ex: 15)" />
+              </div>
             </div>
           </div>
 
@@ -186,11 +194,11 @@
                 </div>
                 <div class="field">
                   <label>Prazo (dias)</label>
-                  <input type="number" id="proj-leadtime" min="0" value="3" />
+                  <input type="number" id="proj-leadtime" min="0" value="" placeholder="Prazo em dias (ex: 3)" />
                 </div>
                 <div class="field">
                   <label>Desconto (%)</label>
-                  <input type="number" id="proj-discount" min="0" max="90" step="1" value="0" />
+                  <input type="number" id="proj-discount" min="0" max="90" step="1" value="" placeholder="Desconto % (ex: 0)" />
                   <div class="slider-wrap">
                     <div class="slider-header"><span>Slider</span><span id="discount-slider-badge">0%</span></div>
                     <input type="range" id="discount-slider" class="touch-slider" min="0" max="50" step="1" value="0" />
@@ -374,23 +382,145 @@
       </div>
     </section>
 
-    <!-- ABA 7: CONFIGURAÇÕES (ENERGIA, MÃO DE OBRA, LOJA E BACKUP) -->
+    <!-- ABA 7: CONFIGURAÇÕES (PERFIL DA MÁQUINA, PARÂMETROS DE NEGÓCIO, SEGURANÇA & LOJA) -->
     <section class="tab-panel" id="tab-settings">
-      <!-- BLOCO MOVIDO DA CALCULADORA: ENERGIA & MÃO DE OBRA -->
+      <!-- PERFIL DA MÁQUINA + PRESETS RÁPIDOS -->
       <div class="card">
         <div class="card-header">
-          <div class="card-title">Energia Elétrica, Mão de Obra &amp; Custos Fixos</div>
-          <button class="btn btn-primary btn-sm" id="btn-save-ops-settings">Salvar Custos</button>
+          <div class="card-title" style="display:flex;align-items:center;gap:0.5rem;">
+            <span class="section-icon">⎙</span> Perfil da Máquina
+          </div>
+          <div class="preset-pills" id="machine-presets">
+            <button type="button" class="preset-pill" data-preset="ender3">ENDER 3/V2</button>
+            <button type="button" class="preset-pill" data-preset="bambu_a1">BAMBU A1</button>
+            <button type="button" class="preset-pill" data-preset="bambu_x1c">BAMBU X1C</button>
+            <button type="button" class="preset-pill" data-preset="resina">RESINA</button>
+          </div>
+        </div>
+        <div class="form-grid" style="margin-bottom:0.85rem;">
+          <div class="field" style="grid-column: span 2;">
+            <label>Impressora Editada (sincronizada com a aba Impressoras)</label>
+            <select id="set-printer-select"></select>
+          </div>
+        </div>
+        <div class="form-grid settings-grid-2">
+          <div class="field">
+            <label>Consumo (Watts)</label>
+            <div class="input-affix">
+              <input type="number" step="1" min="0" id="set-printer-watts" placeholder="Ex: 95" />
+              <span class="affix-suffix">W</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Custo Energia (kWh)</label>
+            <div class="input-affix">
+              <span class="affix-prefix">R$</span>
+              <input type="number" step="0.001" min="0" id="set-kwh" placeholder="Ex: 1.114" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Preço da Máquina</label>
+            <div class="input-affix">
+              <span class="affix-prefix">R$</span>
+              <input type="number" step="10" min="0" id="set-printer-price" placeholder="Ex: 3600" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Vida Útil</label>
+            <div class="input-affix">
+              <input type="number" step="100" min="100" id="set-printer-life" placeholder="Ex: 8000" />
+              <span class="affix-suffix">h</span>
+            </div>
+          </div>
+          <div class="field" style="grid-column: 1 / -1;">
+            <label>Manutenção (R$/h de impressão)</label>
+            <div class="input-affix">
+              <span class="affix-prefix">R$</span>
+              <input type="number" step="0.05" min="0" id="set-printer-maint" placeholder="Ex: 0.35" />
+            </div>
+            <div class="help-text">Bicos, placa PEI, correias, graxa e peças de reposição. Some o que gasta por ano e divida pelas horas impressas no ano. Deixe 0 para ignorar.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PARÂMETROS DE NEGÓCIO -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title" style="display:flex;align-items:center;gap:0.5rem;">
+            <span class="section-icon">↗</span> Parâmetros de Negócio
+          </div>
+          <button class="btn btn-primary btn-sm" id="btn-save-ops-settings">Salvar Parâmetros</button>
         </div>
         <p class="help-text" style="margin-bottom:0.85rem;">
-          Estes valores são aplicados automaticamente em todos os cálculos da calculadora.
+          Alterações são aplicadas imediatamente e sincronizadas entre PC e celular.
         </p>
-        <div class="form-grid">
-          <div class="field"><label>Tarifa de Energia (R$/kWh)</label><input type="number" step="0.01" min="0" id="set-kwh" /></div>
-          <div class="field"><label>Valor Hora Técnica / Mão de Obra (R$/h)</label><input type="number" step="1" min="0" id="set-labor-rate" /></div>
-          <div class="field"><label>Taxa de Risco / Falha Padrão (%)</label><input type="number" step="1" min="0" max="100" id="set-failure-rate" /></div>
-          <div class="field"><label>Custo Fixo Rateado por Projeto (R$)</label><input type="number" step="0.5" min="0" id="set-overhead-fixed" /></div>
-          <div class="field"><label>Imposto Venda Direta (%)</label><input type="number" step="0.1" min="0" max="50" id="set-direct-tax" /></div>
+        <div class="form-grid settings-grid-2">
+          <div class="field">
+            <label>Custo Kg Padrão</label>
+            <div class="input-affix">
+              <span class="affix-prefix">R$</span>
+              <input type="number" step="1" min="0" id="set-default-kg" placeholder="Ex: 100" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Lucro Mínimo (R$)</label>
+            <div class="input-affix">
+              <span class="affix-prefix">R$</span>
+              <input type="number" step="0.5" min="0" id="set-min-profit" placeholder="Ex: 3" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Mão de Obra (R$/h)</label>
+            <div class="input-affix">
+              <span class="affix-prefix">R$</span>
+              <input type="number" step="1" min="0" id="set-labor-rate" placeholder="Ex: 10" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Taxa de Risco / Falha Padrão (%)</label>
+            <div class="input-affix">
+              <input type="number" step="1" min="0" max="100" id="set-failure-rate" placeholder="Ex: 5" />
+              <span class="affix-suffix">%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Custo Fixo Rateado por Projeto (R$)</label>
+            <div class="input-affix">
+              <span class="affix-prefix">R$</span>
+              <input type="number" step="0.5" min="0" id="set-overhead-fixed" placeholder="Ex: 0" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Imposto Venda Direta (%)</label>
+            <div class="input-affix">
+              <input type="number" step="0.1" min="0" max="50" id="set-direct-tax" placeholder="Ex: 0" />
+              <span class="affix-suffix">%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SEGURANÇA DE DADOS (BACKUP & RESTAURAR) -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title" style="display:flex;align-items:center;gap:0.5rem;">
+            <span class="section-icon">🛡</span> Segurança de Dados
+          </div>
+        </div>
+        <div class="security-grid">
+          <div class="security-card">
+            <div class="security-card-title"><span class="sec-icon sec-icon-backup">⬇</span> Backup</div>
+            <p class="security-card-desc">Baixe um arquivo seguro com todos os seus dados (impressoras, filamentos, produtos e configurações).</p>
+            <button class="btn btn-security-backup" id="btn-backup-export" type="button">FAZER DOWNLOAD</button>
+          </div>
+          <div class="security-card">
+            <div class="security-card-title"><span class="sec-icon sec-icon-restore">⬆</span> Restaurar</div>
+            <p class="security-card-desc">Recupere seus dados. <span class="sec-warn">Substitui os dados atuais.</span></p>
+            <label class="btn btn-security-restore" style="cursor:pointer;">
+              CARREGAR ARQUIVO
+              <input type="file" id="input-backup-import" accept=".json" hidden />
+            </label>
+          </div>
         </div>
       </div>
 
@@ -401,26 +531,15 @@
           <button class="btn btn-primary btn-sm" id="btn-save-settings">Salvar Dados da Loja</button>
         </div>
         <div class="form-grid">
-          <div class="field"><label>Nome do Estúdio / Marca</label><input id="set-brand" /></div>
+          <div class="field"><label>Nome do Estúdio / Marca</label><input id="set-brand" placeholder="Ex: Meu Estúdio 3D" /></div>
           <div class="field"><label>WhatsApp (com DDD)</label><input id="set-whatsapp" placeholder="5511999999999" /></div>
-          <div class="field"><label>Instagram / Site</label><input id="set-social" /></div>
-          <div class="field"><label>Chave Pix</label><input id="set-pix" /></div>
-          <div class="field"><label>Validade do Orçamento (dias)</label><input type="number" id="set-validity" min="1" /></div>
+          <div class="field"><label>Instagram / Site</label><input id="set-social" placeholder="@meuestudio3d" /></div>
+          <div class="field"><label>Chave Pix</label><input id="set-pix" placeholder="CPF, e-mail ou chave aleatória" /></div>
+          <div class="field"><label>Validade do Orçamento (dias)</label><input type="number" id="set-validity" min="1" placeholder="7" /></div>
           <div class="field"><label>Logo do Estúdio (PNG/JPG)</label><input type="file" id="set-logo-file" accept="image/*" /></div>
         </div>
         <div class="field" style="margin-top:0.75rem;"><label>Rodapé / Termos Padrão do PDF</label><textarea id="set-terms" rows="2"></textarea></div>
         <div class="field" style="margin-top:0.75rem;"><label>Template WhatsApp</label><textarea id="set-wa-template" rows="4"></textarea></div>
-      </div>
-
-      <div class="card">
-        <div class="card-header"><div class="card-title">Backup &amp; Restauração</div></div>
-        <div class="btn-group">
-          <button class="btn btn-primary" id="btn-backup-export">Exportar Backup (.json)</button>
-          <label class="btn" style="cursor:pointer;">
-            Importar Backup (.json)
-            <input type="file" id="input-backup-import" accept=".json" hidden />
-          </label>
-        </div>
       </div>
     </section>
   </main>
@@ -440,7 +559,7 @@
   <div class="modal">
     <div class="card-header">
       <div class="card-title" id="modal-title">Editar</div>
-      <button class="btn btn-sm" id="modal-close">Fechar</button>
+      <button class="btn btn-sm" id="modal-close">Fechar <kbd class="kbd-hint">Esc</kbd></button>
     </div>
     <div id="modal-body"></div>
   </div>
@@ -451,7 +570,7 @@
   <div class="modal" style="max-width:700px;">
     <div class="card-header">
       <div class="card-title">Finalizar Orçamento &amp; Personalizar PDF</div>
-      <button class="btn btn-sm" id="pdf-modal-close">Fechar</button>
+      <button class="btn btn-sm" id="pdf-modal-close">Fechar <kbd class="kbd-hint">Esc</kbd></button>
     </div>
 
     <div class="form-grid">
@@ -530,7 +649,7 @@
   <div class="modal" style="max-width:620px;">
     <div class="card-header">
       <div class="card-title">Conta &amp; Sincronização no Repositório</div>
-      <button class="btn btn-sm" id="account-modal-close">Fechar</button>
+      <button class="btn btn-sm" id="account-modal-close">Fechar <kbd class="kbd-hint">Esc</kbd></button>
     </div>
 
     <!-- BLOCO 1: CONTA ATUAL / LOGIN / CADASTRO -->

@@ -3,9 +3,16 @@
    ============================================================================ */
 
 const LOCAL_CACHE_KEY = 'calc3d_pwa_cache_v2';
+const LAST_SESSION_KEY = 'calc3d_last_session_v1';
 const AUTH_SESSION_KEY = 'calc3d_auth_session_v1';
 const LOCAL_USERS_KEY = 'calc3d_local_users_v1';
 const GH_SYNC_KEY = 'calc3d_gh_sync_v1';
+const MACHINE_PRESETS = {
+  ender3: { label: 'Ender 3/V2', type: 'FDM', watts: 120, price: 1400, lifespanHours: 5000, maintPerHour: 0.30 },
+  bambu_a1: { label: 'Bambu A1', type: 'FDM', watts: 95, price: 3600, lifespanHours: 8000, maintPerHour: 0.35 },
+  bambu_x1c: { label: 'Bambu X1C', type: 'FDM', watts: 150, price: 9500, lifespanHours: 10000, maintPerHour: 0.50 },
+  resina: { label: 'Resina', type: 'SLA', watts: 60, price: 2400, lifespanHours: 3000, maintPerHour: 0.60 }
+};
 const DEFAULT_GH_CONFIG = {
   repo: 'Miojo2204/calc3d-dados-privados',
   branch: 'main',
@@ -122,6 +129,8 @@ const FALLBACK_STATE = {
     validityDays: 7,
     defaultKwh: 0.92,
     defaultLaborRate: 35,
+    defaultFilamentCost: 100,
+    minProfit: 3,
     defaultFailureRate: 5,
     defaultOverheadFixed: 0,
     defaultDirectTax: 0,
@@ -145,13 +154,181 @@ const FALLBACK_STATE = {
 
 let state = loadLocalCache();
 let calcMaterials = [];
-let calcExtras = [{ name: 'Caixa / Embalagem', qty: 1, unitCost: 2.5 }];
+let calcExtras = [];
 let pricingMode = 'markup'; // 'markup' (Lucro Desejado %) | 'margin' (Margem Real %)
 let currentThumbDataUrl = '';
 let currentProductPhotoDataUrl = '';
 let lastCalculation = null;
 let deferredInstallPrompt = null;
 let saveDebounceTimer = null;
+let isHydratingInitial = true;
+
+// ============================================================================
+// TEMPO UNIFICADO (h:min) & SESSÃO DA CALCULADORA
+// ============================================================================
+function parsePrintTimeToHours(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return 0;
+  if (s.includes(':')) {
+    const parts = s.split(':');
+    const h = Math.max(0, parseInt(parts[0] || '0', 10) || 0);
+    const m = Math.max(0, parseInt(parts[1] || '0', 10) || 0);
+    return h + m / 60;
+  }
+  if (/[hm]/.test(s)) {
+    const hm = s.match(/(\d+(?:[.,]\d+)?)\s*h/);
+    const mm = s.match(/(\d+(?:[.,]\d+)?)\s*m/);
+    const h = hm ? parseFloat(hm[1].replace(',', '.')) : 0;
+    const m = mm ? parseFloat(mm[1].replace(',', '.')) : 0;
+    return Math.max(0, h + m / 60);
+  }
+  const num = parseFloat(s.replace(',', '.'));
+  return isFinite(num) && num > 0 ? num : 0;
+}
+
+function formatMinutesToHHMM(totalMinutes) {
+  const mins = Math.max(0, Math.round(Number(totalMinutes) || 0));
+  if (mins <= 0) return '';
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${h}:${String(m).padStart(2, '0')}`;
+}
+
+function formatSecondsToHHMM(seconds) {
+  return formatMinutesToHHMM(Math.round((Number(seconds) || 0) / 60));
+}
+
+function normalizePrintTimeInput(el) {
+  if (!el) return;
+  const raw = el.value.trim();
+  if (!raw) return;
+  const hrs = parsePrintTimeToHours(raw);
+  if (hrs > 0) {
+    el.value = formatMinutesToHHMM(Math.round(hrs * 60));
+  }
+}
+
+function captureCalcSessionSnapshot() {
+  return {
+    savedAt: new Date().toISOString(),
+    projectName: document.getElementById('proj-name')?.value || '',
+    printerId: document.getElementById('proj-printer')?.value || '',
+    qty: document.getElementById('proj-qty')?.value || '',
+    qtyMode: document.getElementById('proj-qty-mode')?.value || 'per_plate',
+    printTime: document.getElementById('print-time')?.value || '',
+    laborMinutes: document.getElementById('labor-minutes')?.value || '',
+    profitPercent: document.getElementById('profit-percent')?.value || '100',
+    pricingMode,
+    rounding: document.getElementById('price-rounding')?.value || 'none',
+    leadTime: document.getElementById('proj-leadtime')?.value || '',
+    discount: document.getElementById('proj-discount')?.value || '',
+    notes: document.getElementById('proj-notes')?.value || '',
+    manualSwap: Boolean(document.getElementById('chk-manual-swap')?.checked),
+    manualSwapFee: document.getElementById('manual-swap-fee')?.value || '5',
+    materials: structuredClone(calcMaterials),
+    extras: structuredClone(calcExtras)
+  };
+}
+
+function hasMeaningfulSessionData(sn) {
+  if (!sn) return false;
+  const hasWeight = (sn.materials || []).some(m => (parseFloat(m.weightGrams) || 0) > 0 || (parseFloat(m.purgeGrams) || 0) > 0);
+  const hasExtras = (sn.extras || []).some(ex => (parseFloat(ex.unitCost) || 0) > 0);
+  return Boolean(
+    (sn.projectName || '').trim() ||
+    (sn.printTime || '').trim() ||
+    (parseFloat(sn.laborMinutes) || 0) > 0 ||
+    (sn.notes || '').trim() ||
+    hasWeight ||
+    hasExtras
+  );
+}
+
+function saveLastSession() {
+  if (isHydratingInitial) return;
+  const sn = captureCalcSessionSnapshot();
+  if (!hasMeaningfulSessionData(sn)) return;
+  try {
+    localStorage.setItem(LAST_SESSION_KEY, JSON.stringify(sn));
+    updateRestoreSessionButton();
+  } catch {}
+}
+
+function updateRestoreSessionButton() {
+  const btn = document.getElementById('btn-restore-session');
+  if (!btn) return;
+  try {
+    const raw = localStorage.getItem(LAST_SESSION_KEY);
+    const sn = raw ? JSON.parse(raw) : null;
+    btn.style.display = hasMeaningfulSessionData(sn) ? 'inline-flex' : 'none';
+  } catch {
+    btn.style.display = 'none';
+  }
+}
+
+function restoreLastSession() {
+  try {
+    const raw = localStorage.getItem(LAST_SESSION_KEY);
+    if (!raw) return showToast('Nenhuma sessão anterior salva.');
+    const sn = JSON.parse(raw);
+    document.getElementById('proj-name').value = sn.projectName || '';
+    if (sn.printerId && state.printers.some(p => p.id === sn.printerId)) {
+      document.getElementById('proj-printer').value = sn.printerId;
+    }
+    document.getElementById('proj-qty').value = sn.qty || '';
+    document.getElementById('proj-qty-mode').value = sn.qtyMode || 'per_plate';
+    document.getElementById('print-time').value = sn.printTime || '';
+    document.getElementById('labor-minutes').value = sn.laborMinutes || '';
+    document.getElementById('profit-percent').value = sn.profitPercent || '100';
+    pricingMode = sn.pricingMode || 'markup';
+    document.getElementById('price-rounding').value = sn.rounding || 'none';
+    document.getElementById('proj-leadtime').value = sn.leadTime || '';
+    document.getElementById('proj-discount').value = sn.discount || '';
+    const dVal = Math.max(0, Math.min(50, parseFloat(sn.discount) || 0));
+    document.getElementById('discount-slider').value = dVal;
+    document.getElementById('discount-slider-badge').textContent = (parseFloat(sn.discount) || 0) + '%';
+    document.getElementById('proj-notes').value = sn.notes || '';
+    const chkSwap = document.getElementById('chk-manual-swap');
+    if (chkSwap) chkSwap.checked = Boolean(sn.manualSwap);
+    const feeEl = document.getElementById('manual-swap-fee');
+    if (feeEl && sn.manualSwapFee != null) feeEl.value = sn.manualSwapFee;
+    if (Array.isArray(sn.materials) && sn.materials.length > 0) {
+      calcMaterials = structuredClone(sn.materials);
+    }
+    calcExtras = Array.isArray(sn.extras) ? structuredClone(sn.extras) : [];
+    syncPricingModeUI();
+    renderMaterialsRows();
+    renderExtrasRows();
+    recalculate();
+    showToast('Valores da última sessão restaurados!');
+  } catch (err) {
+    showToast('Erro ao restaurar sessão: ' + err.message);
+  }
+}
+
+function resetCalculatorFields(showFeedback = false) {
+  document.getElementById('proj-name').value = '';
+  document.getElementById('proj-qty').value = '';
+  document.getElementById('print-time').value = '';
+  document.getElementById('labor-minutes').value = '';
+  document.getElementById('proj-leadtime').value = '';
+  document.getElementById('proj-discount').value = '';
+  document.getElementById('discount-slider').value = 0;
+  document.getElementById('discount-slider-badge').textContent = '0%';
+  document.getElementById('proj-notes').value = '';
+  document.getElementById('slicer-info').classList.remove('visible');
+  const chkSwap = document.getElementById('chk-manual-swap');
+  if (chkSwap) chkSwap.checked = false;
+  currentThumbDataUrl = '';
+  currentProductPhotoDataUrl = '';
+  const sp = state.inventory[0] || { id: '', name: 'PLA', pricePerKg: state.settings.defaultFilamentCost ?? 100 };
+  calcMaterials = [{ spoolId: sp.id, label: sp.name, pricePerKg: sp.pricePerKg, weightGrams: '', purgeGrams: '', timeMinutes: '' }];
+  calcExtras = [];
+  renderMaterialsRows();
+  renderExtrasRows();
+  recalculate();
+  if (showFeedback) showToast('Campos limpos!');
+}
 
 // ============================================================================
 // UTILITÁRIOS & SINCRONIZAÇÃO COM SERVIDOR (/api/state)
@@ -521,8 +698,7 @@ async function handleSlicerFile(file) {
     const result = /\.3mf$/i.test(file.name) ? await parse3mfFile(file) : parseGcodeText(await file.text(), file.name);
     if (result.projectName) document.getElementById('proj-name').value = result.projectName;
     if (result.seconds > 0) {
-      document.getElementById('time-hours').value = Math.floor(result.seconds / 3600);
-      document.getElementById('time-minutes').value = Math.min(59, Math.round((result.seconds % 3600) / 60));
+      document.getElementById('print-time').value = formatSecondsToHHMM(result.seconds);
     }
     if (result.materials.length > 0) {
       const sp = state.inventory[0] || { id: '', pricePerKg: 115 };
@@ -575,8 +751,8 @@ function recalculate() {
   const qty = Math.max(1, parseInt(document.getElementById('proj-qty').value || '1', 10));
   const mult = document.getElementById('proj-qty-mode').value === 'per_unit' ? qty : 1;
 
-  const hours = Math.max(0, parseFloat(document.getElementById('time-hours').value || '0'));
-  const minutes = Math.max(0, parseFloat(document.getElementById('time-minutes').value || '0'));
+  const rawPrintTime = document.getElementById('print-time')?.value || '';
+  const parsedPrintHours = parsePrintTimeToHours(rawPrintTime);
   const manualSwapEnabled = calcMaterials.length > 1 && Boolean(document.getElementById('chk-manual-swap')?.checked);
   const manualSwapFee = Math.max(0, parseFloat(document.getElementById('manual-swap-fee')?.value || '0'));
   const swapCount = manualSwapEnabled ? Math.max(0, calcMaterials.length - 1) : 0;
@@ -588,7 +764,7 @@ function recalculate() {
     : 0;
   const basePrintHours = (manualSwapEnabled && sumMatMinutes > 0)
     ? (sumMatMinutes / 60)
-    : (hours + minutes / 60);
+    : parsedPrintHours;
   const totalPrintHours = basePrintHours * mult;
   const laborMinutes = Math.max(0, parseFloat(document.getElementById('labor-minutes').value || '0')) * mult;
 
@@ -596,6 +772,7 @@ function recalculate() {
   const kwh = Math.max(0, Number(s.defaultKwh ?? 0.92));
   const watts = Math.max(0, Number(printer ? printer.watts : 150));
   const laborRate = Math.max(0, Number(s.defaultLaborRate ?? 35));
+  const minProfit = Math.max(0, Number(s.minProfit ?? 0));
   const failureRate = Math.max(0, Number(s.defaultFailureRate ?? (printer ? printer.failureRate : 5)));
   const overheadFixed = Math.max(0, Number(s.defaultOverheadFixed ?? 0));
   const directTaxPct = Math.max(0, Number(s.defaultDirectTax ?? 0));
@@ -606,16 +783,19 @@ function recalculate() {
 
   let totalWeightGrams = 0, materialCost = 0;
   calcMaterials.forEach(m => {
-    const g = (Math.max(0, m.weightGrams) + Math.max(0, m.purgeGrams)) * mult;
+    const w = Math.max(0, parseFloat(m.weightGrams) || 0);
+    const p = Math.max(0, parseFloat(m.purgeGrams) || 0);
+    const priceKg = Math.max(0, parseFloat(m.pricePerKg) || 0);
+    const g = (w + p) * mult;
     totalWeightGrams += g;
-    materialCost += (g / 1000) * Math.max(0, m.pricePerKg);
+    materialCost += (g / 1000) * priceKg;
   });
 
   const energyCost = (watts / 1000) * totalPrintHours * kwh;
   const deprPerH = printer && printer.lifespanHours > 0 ? printer.price / printer.lifespanHours : 0;
   const machineCost = (deprPerH + (printer ? printer.maintPerHour : 0)) * totalPrintHours;
   const laborCost = (laborMinutes / 60) * laborRate;
-  const extrasCost = calcExtras.reduce((a, ex) => a + Math.max(0, ex.qty) * Math.max(0, ex.unitCost), 0);
+  const extrasCost = calcExtras.reduce((a, ex) => a + Math.max(0, parseFloat(ex.qty) || 0) * Math.max(0, parseFloat(ex.unitCost) || 0), 0);
   const failureCost = (materialCost + energyCost + machineCost) * (failureRate / 100);
   const totalCost = materialCost + energyCost + machineCost + laborCost + extrasCost + manualSwapCost + failureCost + overheadFixed;
 
@@ -624,7 +804,10 @@ function recalculate() {
     : totalCost / (1 - Math.min(95, profitInput) / 100);
 
   const discounted = basePrice * (1 - discountPct / 100);
-  const finalDirectPrice = applyRounding(discounted / Math.max(0.05, 1 - directTaxPct / 100), roundingMode);
+  const effectiveBeforeTax = (totalCost > 0 && minProfit > 0) ? Math.max(discounted, totalCost + minProfit) : discounted;
+  const finalDirectPrice = totalCost > 0
+    ? applyRounding(effectiveBeforeTax / Math.max(0.05, 1 - directTaxPct / 100), roundingMode)
+    : 0;
   const directTaxValue = finalDirectPrice * (directTaxPct / 100);
   const netProfit = finalDirectPrice - directTaxValue - totalCost;
   const unitPrice = finalDirectPrice / qty;
@@ -646,6 +829,7 @@ function recalculate() {
 
   renderSummary(lastCalculation);
   renderMarketplacesTables(lastCalculation);
+  saveLastSession();
 }
 
 function renderSummary(c) {
@@ -722,10 +906,10 @@ function renderMaterialsRows() {
           <select class="mat-spool">${opts(m.spoolId)}</select>
         </div>
       </div>
-      <div class="field"><label>R$/kg</label><input type="number" class="mat-price ${isPresetPrice ? 'is-preset' : ''}" value="${m.pricePerKg}" title="${isPresetPrice ? 'Preço da predefinição (clique para editar)' : 'Preço personalizado'}" /></div>
-      <div class="field"><label>Peso (g)</label><input type="number" step="0.1" class="mat-weight" value="${m.weightGrams}" /></div>
-      <div class="field"><label>Purga (g)</label><input type="number" step="0.1" class="mat-purge" value="${m.purgeGrams}" /></div>
-      ${manualMode ? `<div class="field"><label>Tempo (min)</label><input type="number" min="0" step="1" class="mat-time" value="${m.timeMinutes || 0}" placeholder="min" /></div>` : ''}
+      <div class="field"><label>R$/kg</label><input type="number" class="mat-price ${isPresetPrice ? 'is-preset' : ''}" value="${m.pricePerKg === '' || m.pricePerKg == null ? '' : m.pricePerKg}" placeholder="R$/kg" title="${isPresetPrice ? 'Preço da predefinição (clique para editar)' : 'Preço personalizado'}" /></div>
+      <div class="field"><label>Peso (g)</label><input type="number" step="0.1" class="mat-weight" value="${m.weightGrams === '' || m.weightGrams == null ? '' : m.weightGrams}" placeholder="Peso (g)" /></div>
+      <div class="field"><label>Purga (g)</label><input type="number" step="0.1" class="mat-purge" value="${m.purgeGrams === '' || m.purgeGrams == null ? '' : m.purgeGrams}" placeholder="Purga (g)" /></div>
+      ${manualMode ? `<div class="field"><label>Tempo (min)</label><input type="number" min="0" step="1" class="mat-time" value="${m.timeMinutes === '' || m.timeMinutes == null ? '' : m.timeMinutes}" placeholder="min" /></div>` : ''}
       <button class="btn btn-sm btn-danger mat-remove" ${calcMaterials.length <= 1 ? 'disabled' : ''}>✕</button>
       ${state.inventory.length ? `<div class="swatch-strip"><span style="font-size:0.71rem;color:var(--text-muted);margin-right:2px;">Cor:</span>${swatchesHtml}</div>` : ''}
     </div>`;
@@ -768,16 +952,15 @@ function renderMaterialsRows() {
       priceInput.classList.toggle('is-preset', Boolean(sp && Number(val) === Number(sp.pricePerKg)));
       recalculate();
     });
-    row.querySelector('.mat-weight').addEventListener('input', e => { calcMaterials[idx].weightGrams = parseFloat(e.target.value) || 0; recalculate(); });
-    row.querySelector('.mat-purge').addEventListener('input', e => { calcMaterials[idx].purgeGrams = parseFloat(e.target.value) || 0; recalculate(); });
+    row.querySelector('.mat-weight').addEventListener('input', e => { calcMaterials[idx].weightGrams = e.target.value === '' ? '' : (parseFloat(e.target.value) || 0); recalculate(); });
+    row.querySelector('.mat-purge').addEventListener('input', e => { calcMaterials[idx].purgeGrams = e.target.value === '' ? '' : (parseFloat(e.target.value) || 0); recalculate(); });
     const timeEl = row.querySelector('.mat-time');
     if (timeEl) {
       timeEl.addEventListener('input', e => {
-        calcMaterials[idx].timeMinutes = Math.max(0, parseFloat(e.target.value) || 0);
+        calcMaterials[idx].timeMinutes = e.target.value === '' ? '' : Math.max(0, parseFloat(e.target.value) || 0);
         const totalM = calcMaterials.reduce((a, m) => a + (parseFloat(m.timeMinutes) || 0), 0);
         if (totalM > 0) {
-          document.getElementById('time-hours').value = Math.floor(totalM / 60);
-          document.getElementById('time-minutes').value = Math.round(totalM % 60);
+          document.getElementById('print-time').value = formatMinutesToHHMM(totalM);
         }
         recalculate();
       });
@@ -1187,7 +1370,7 @@ function saveProjectToProducts() {
     const mult = document.getElementById('proj-qty-mode').value === 'per_unit' ? c.qty : 1;
     calcMaterials.forEach(m => {
       const sp = state.inventory.find(x => x.id === m.spoolId);
-      if (sp) sp.remainingGrams = Math.max(0, sp.remainingGrams - (m.weightGrams + m.purgeGrams) * mult);
+      if (sp) sp.remainingGrams = Math.max(0, sp.remainingGrams - ((parseFloat(m.weightGrams) || 0) + (parseFloat(m.purgeGrams) || 0)) * mult);
     });
     renderInventoryTable();
   }
@@ -1200,8 +1383,9 @@ function saveProjectToProducts() {
       printerId: document.getElementById('proj-printer').value,
       qtyMode: document.getElementById('proj-qty-mode').value,
       discount: document.getElementById('proj-discount').value,
-      hours: document.getElementById('time-hours').value,
-      minutes: document.getElementById('time-minutes').value,
+      printTime: document.getElementById('print-time').value.trim(),
+      hours: Math.floor(c.totalPrintHours),
+      minutes: Math.round((c.totalPrintHours % 1) * 60),
       laborMinutes: document.getElementById('labor-minutes').value,
       profitPercent: document.getElementById('profit-percent').value,
       rounding: document.getElementById('price-rounding').value,
@@ -1228,9 +1412,8 @@ window.loadHistoryProject = (id) => {
   document.getElementById('proj-discount').value = sn.discount || 0;
   document.getElementById('discount-slider').value = Math.min(50, sn.discount || 0);
   document.getElementById('discount-slider-badge').textContent = (sn.discount || 0) + '%';
-  document.getElementById('time-hours').value = sn.hours;
-  document.getElementById('time-minutes').value = sn.minutes;
-  document.getElementById('labor-minutes').value = sn.laborMinutes;
+  document.getElementById('print-time').value = sn.printTime || formatMinutesToHHMM((parseFloat(sn.hours) || 0) * 60 + (parseFloat(sn.minutes) || 0));
+  document.getElementById('labor-minutes').value = sn.laborMinutes || '';
   document.getElementById('profit-percent').value = sn.profitPercent;
   document.getElementById('price-rounding').value = sn.rounding || 'none';
   pricingMode = sn.pricingMode || 'markup';
@@ -1274,9 +1457,26 @@ function syncPricingModeUI() {
   document.getElementById('profit-slider-badge').textContent = (+num.value || 0) + '%';
 }
 
+function loadSelectedPrinterToSettingsUI() {
+  const sel = document.getElementById('set-printer-select');
+  if (!sel || !state.printers.length) return;
+  const prev = sel.value || document.getElementById('proj-printer')?.value;
+  sel.innerHTML = state.printers.map(p => `<option value="${p.id}">${esc(p.name)} (${p.type})</option>`).join('');
+  if (state.printers.some(p => p.id === prev)) sel.value = prev;
+  const p = state.printers.find(x => x.id === sel.value) || state.printers[0];
+  if (!p) return;
+  document.getElementById('set-printer-watts').value = p.watts ?? 95;
+  document.getElementById('set-printer-price').value = p.price ?? 3600;
+  document.getElementById('set-printer-life').value = p.lifespanHours ?? 8000;
+  document.getElementById('set-printer-maint').value = p.maintPerHour ?? 0.35;
+}
+
 function loadSettingsToUI() {
   const s = state.settings;
+  loadSelectedPrinterToSettingsUI();
   document.getElementById('set-kwh').value = s.defaultKwh ?? 0.92;
+  document.getElementById('set-default-kg').value = s.defaultFilamentCost ?? 100;
+  document.getElementById('set-min-profit').value = s.minProfit ?? 3;
   document.getElementById('set-labor-rate').value = s.defaultLaborRate ?? 35;
   document.getElementById('set-failure-rate').value = s.defaultFailureRate ?? 5;
   document.getElementById('set-overhead-fixed').value = s.defaultOverheadFixed ?? 0;
@@ -1291,12 +1491,37 @@ function loadSettingsToUI() {
   document.getElementById('set-wa-template').value = s.waTemplate || '';
 }
 
+function saveOpsAndMachineSettings(showFeedback = false) {
+  const selId = document.getElementById('set-printer-select')?.value;
+  const pIdx = state.printers.findIndex(x => x.id === selId);
+  if (pIdx >= 0) {
+    state.printers[pIdx].watts = Math.max(0, +document.getElementById('set-printer-watts').value || 0);
+    state.printers[pIdx].price = Math.max(0, +document.getElementById('set-printer-price').value || 0);
+    state.printers[pIdx].lifespanHours = Math.max(100, +document.getElementById('set-printer-life').value || 1000);
+    state.printers[pIdx].maintPerHour = Math.max(0, +document.getElementById('set-printer-maint').value || 0);
+  }
+  state.settings.defaultKwh = Math.max(0, +document.getElementById('set-kwh').value || 0);
+  state.settings.defaultFilamentCost = Math.max(0, +document.getElementById('set-default-kg').value || 0);
+  state.settings.minProfit = Math.max(0, +document.getElementById('set-min-profit').value || 0);
+  state.settings.defaultLaborRate = Math.max(0, +document.getElementById('set-labor-rate').value || 0);
+  state.settings.defaultFailureRate = Math.max(0, +document.getElementById('set-failure-rate').value || 0);
+  state.settings.defaultOverheadFixed = Math.max(0, +document.getElementById('set-overhead-fixed').value || 0);
+  state.settings.defaultDirectTax = Math.max(0, +document.getElementById('set-direct-tax').value || 0);
+  saveState();
+  renderPrintersTable();
+  renderPrinterSelect();
+  recalculate();
+  if (showFeedback) showToast('Perfil da máquina e parâmetros salvos!');
+}
+
 function hydrateAllUI() {
   document.documentElement.setAttribute('data-theme', state.theme || 'dark');
-  loadSettingsToUI();
-  const sp = state.inventory[0] || { id: '', name: 'PLA', pricePerKg: 115 };
-  if (calcMaterials.length === 0) calcMaterials = [{ spoolId: sp.id, label: sp.name, pricePerKg: sp.pricePerKg, weightGrams: 65, purgeGrams: 0 }];
   renderPrinterSelect();
+  loadSettingsToUI();
+  const sp = state.inventory[0] || { id: '', name: 'PLA', pricePerKg: state.settings.defaultFilamentCost ?? 100 };
+  if (calcMaterials.length === 0) {
+    calcMaterials = [{ spoolId: sp.id, label: sp.name, pricePerKg: sp.pricePerKg, weightGrams: '', purgeGrams: '', timeMinutes: '' }];
+  }
   renderPrintersTable();
   renderInventoryTable();
   renderMaterialsRows();
@@ -1304,6 +1529,7 @@ function hydrateAllUI() {
   renderProducts();
   renderApiTab();
   syncPricingModeUI();
+  updateRestoreSessionButton();
   recalculate();
 }
 
@@ -1482,6 +1708,7 @@ async function handleLogout() {
   await checkPhonePairingHash();
   await fetchStateFromServer(true);
   hydrateAllUI();
+  isHydratingInitial = false;
 
   // Re-sincronizar automaticamente ao voltar para a aba/app no celular ou PC
   document.addEventListener('visibilitychange', async () => {
@@ -1517,6 +1744,7 @@ async function init() {
   await checkPhonePairingHash();
   await fetchStateFromServer(true);
   hydrateAllUI();
+  isHydratingInitial = false;
 
   // Re-sincronizar automaticamente ao voltar para a aba/app no celular ou PC
   document.addEventListener('visibilitychange', async () => {
@@ -1551,11 +1779,17 @@ async function init() {
   dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('dragover'); handleSlicerFile(e.dataTransfer.files[0]); });
 
   // Inputs da calculadora
-  ['proj-name', 'proj-printer', 'proj-qty', 'proj-qty-mode', 'proj-leadtime', 'time-hours', 'time-minutes', 'labor-minutes', 'price-rounding', 'proj-notes']
+  ['proj-name', 'proj-printer', 'proj-qty', 'proj-qty-mode', 'proj-leadtime', 'print-time', 'labor-minutes', 'price-rounding', 'proj-notes']
     .forEach(id => {
-      document.getElementById(id).addEventListener('input', recalculate);
-      document.getElementById(id).addEventListener('change', recalculate);
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', recalculate);
+      el.addEventListener('change', recalculate);
     });
+  document.getElementById('print-time')?.addEventListener('blur', e => {
+    normalizePrintTimeInput(e.target);
+    recalculate();
+  });
 
   // Sincronização bidirecional Slider <-> Input <-> Chips de Lucro Desejado
   const profitNum = document.getElementById('profit-percent');
@@ -1624,8 +1858,8 @@ async function init() {
   }));
 
   document.getElementById('btn-add-material').addEventListener('click', () => {
-    const sp = state.inventory[calcMaterials.length % Math.max(1, state.inventory.length)] || state.inventory[0] || { id: '', name: 'PLA', pricePerKg: 115 };
-    calcMaterials.push({ spoolId: sp.id, label: sp.name, pricePerKg: sp.pricePerKg, weightGrams: 20, purgeGrams: 5, timeMinutes: 0 });
+    const sp = state.inventory[calcMaterials.length % Math.max(1, state.inventory.length)] || state.inventory[0] || { id: '', name: 'PLA', pricePerKg: state.settings.defaultFilamentCost ?? 100 };
+    calcMaterials.push({ spoolId: sp.id, label: sp.name, pricePerKg: sp.pricePerKg, weightGrams: '', purgeGrams: '', timeMinutes: '' });
     renderMaterialsRows(); recalculate();
   });
   document.getElementById('chk-manual-swap')?.addEventListener('change', () => {
@@ -1634,17 +1868,8 @@ async function init() {
   });
   document.getElementById('manual-swap-fee')?.addEventListener('input', recalculate);
   document.getElementById('btn-add-extra').addEventListener('click', () => { calcExtras.push({ name: 'Extra', qty: 1, unitCost: 1 }); renderExtrasRows(); recalculate(); });
-  document.getElementById('btn-reset-calc').addEventListener('click', () => {
-    document.getElementById('proj-name').value = 'Peça 3D Personalizada';
-    document.getElementById('proj-qty').value = 1;
-    document.getElementById('time-hours').value = 1;
-    document.getElementById('time-minutes').value = 0;
-    document.getElementById('proj-notes').value = '';
-    document.getElementById('slicer-info').classList.remove('visible');
-    currentThumbDataUrl = '';
-    currentProductPhotoDataUrl = '';
-    recalculate();
-  });
+  document.getElementById('btn-reset-calc').addEventListener('click', () => resetCalculatorFields(true));
+  document.getElementById('btn-restore-session')?.addEventListener('click', restoreLastSession);
 
   // Ações de Finalização & Produtos
   document.getElementById('btn-save-project').addEventListener('click', saveProjectToProducts);
@@ -1746,15 +1971,38 @@ async function init() {
     } catch (err) { showToast('JSON inválido: ' + err.message); }
   });
 
-  // Configurações: Energia, Mão de Obra & Custos Fixos
-  document.getElementById('btn-save-ops-settings').addEventListener('click', () => {
-    state.settings.defaultKwh = +document.getElementById('set-kwh').value || 0;
-    state.settings.defaultLaborRate = +document.getElementById('set-labor-rate').value || 0;
-    state.settings.defaultFailureRate = +document.getElementById('set-failure-rate').value || 0;
-    state.settings.defaultOverheadFixed = +document.getElementById('set-overhead-fixed').value || 0;
-    state.settings.defaultDirectTax = +document.getElementById('set-direct-tax').value || 0;
-    saveState(); recalculate(); showToast('Custos de energia e mão de obra salvos!');
+  // Configurações: Perfil da Máquina, Presets & Parâmetros de Negócio (com auto-save)
+  document.getElementById('set-printer-select')?.addEventListener('change', () => {
+    const selId = document.getElementById('set-printer-select').value;
+    const p = state.printers.find(x => x.id === selId);
+    if (!p) return;
+    document.getElementById('set-printer-watts').value = p.watts ?? 95;
+    document.getElementById('set-printer-price').value = p.price ?? 3600;
+    document.getElementById('set-printer-life').value = p.lifespanHours ?? 8000;
+    document.getElementById('set-printer-maint').value = p.maintPerHour ?? 0.35;
+    document.querySelectorAll('#machine-presets .preset-pill').forEach(b => b.classList.remove('active'));
   });
+  document.querySelectorAll('#machine-presets .preset-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const preset = MACHINE_PRESETS[btn.dataset.preset];
+      if (!preset) return;
+      document.querySelectorAll('#machine-presets .preset-pill').forEach(b => b.classList.toggle('active', b === btn));
+      document.getElementById('set-printer-watts').value = preset.watts;
+      document.getElementById('set-printer-price').value = preset.price;
+      document.getElementById('set-printer-life').value = preset.lifespanHours;
+      document.getElementById('set-printer-maint').value = preset.maintPerHour;
+      const selId = document.getElementById('set-printer-select')?.value;
+      const pIdx = state.printers.findIndex(x => x.id === selId);
+      if (pIdx >= 0) state.printers[pIdx].type = preset.type;
+      saveOpsAndMachineSettings(false);
+      showToast(`Preset "${preset.label}" aplicado!`);
+    });
+  });
+  ['set-printer-watts', 'set-printer-price', 'set-printer-life', 'set-printer-maint', 'set-kwh', 'set-default-kg', 'set-min-profit', 'set-labor-rate', 'set-failure-rate', 'set-overhead-fixed', 'set-direct-tax']
+    .forEach(id => {
+      document.getElementById(id)?.addEventListener('change', () => saveOpsAndMachineSettings(false));
+    });
+  document.getElementById('btn-save-ops-settings').addEventListener('click', () => saveOpsAndMachineSettings(true));
 
   // Configurações: Dados da Loja
   document.getElementById('set-logo-file').addEventListener('change', e => {
@@ -1772,11 +2020,63 @@ async function init() {
     saveState(); recalculate(); showToast('Dados do estúdio salvos!');
   });
 
-  // Backup
-  document.getElementById('btn-backup-export').addEventListener('click', () => downloadFile(JSON.stringify(state, null, 2), 'backup-calc3d.json', 'application/json'));
+  // Segurança de Dados: Backup & Restaurar
+  document.getElementById('btn-backup-export').addEventListener('click', () => {
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadFile(JSON.stringify(state, null, 2), `backup-calc3d-${stamp}.json`, 'application/json');
+    showToast('Backup baixado com sucesso!');
+  });
   document.getElementById('input-backup-import').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
-    try { state = mergeState(JSON.parse(await f.text())); saveState(); hydrateAllUI(); showToast('Backup restaurado!'); } catch (err) { showToast('Erro: ' + err.message); }
+    try {
+      state = mergeState(JSON.parse(await f.text()));
+      saveState();
+      hydrateAllUI();
+      showToast('Backup restaurado e sincronizado!');
+    } catch (err) {
+      showToast('Erro ao restaurar arquivo: ' + err.message);
+    } finally {
+      e.target.value = '';
+    }
+  });
+
+  // Atalhos de Teclado no PC (Esc fecha modais, Ctrl+S salva, Alt+1..7 alterna abas)
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const m1 = document.getElementById('modal-backdrop');
+      const m2 = document.getElementById('pdf-modal-backdrop');
+      const m3 = document.getElementById('account-modal-backdrop');
+      if (m1?.classList.contains('open')) { closeModal(); e.preventDefault(); return; }
+      if (m2?.classList.contains('open')) { closePdfEditorModal(); e.preventDefault(); return; }
+      if (m3?.classList.contains('open')) { closeAccountModal(); e.preventDefault(); return; }
+      if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+        document.activeElement.blur();
+      }
+      return;
+    }
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      const activeTab = document.querySelector('.tab-panel.active')?.id || '';
+      if (activeTab === 'tab-settings') {
+        saveOpsAndMachineSettings(true);
+      } else if (activeTab === 'tab-calc') {
+        saveProjectToProducts();
+      } else {
+        saveState();
+        showToast('Dados salvos e sincronizados!');
+      }
+      return;
+    }
+
+    if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-7]$/.test(e.key)) {
+      const tabOrder = ['calc', 'marketplaces', 'printers', 'inventory', 'products', 'api', 'settings'];
+      const target = tabOrder[parseInt(e.key, 10) - 1];
+      if (target) {
+        e.preventDefault();
+        switchTab(target);
+      }
+    }
   });
 
   // Contas & Sincronização GitHub

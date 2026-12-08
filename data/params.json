@@ -8,6 +8,8 @@
     "validityDays": 7,
     "defaultKwh": 0.92,
     "defaultLaborRate": 35,
+    "defaultFilamentCost": 100,
+    "minProfit": 3,
     "defaultFailureRate": 5,
     "defaultOverheadFixed": 0,
     "defaultDirectTax": 0,
