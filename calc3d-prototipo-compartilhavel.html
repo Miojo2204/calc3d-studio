@@ -1988,26 +1988,75 @@ function getEffectiveGhPath() {
   return ghConfig.path || 'data/params.json';
 }
 
+function safeSaveLocalCache(key, obj) {
+  try {
+    localStorage.setItem(key, JSON.stringify(obj));
+  } catch (e) {
+    console.warn('Cache local cheio:', e);
+  }
+}
+
+function compressImageDataUrl(dataUrl, maxDim = 640, quality = 0.78) {
+  return new Promise((resolve) => {
+    if (!dataUrl || !String(dataUrl).startsWith('data:image/')) return resolve(dataUrl || '');
+    const img = new Image();
+    img.onload = () => {
+      try {
+        let w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          const scale = Math.min(maxDim / w, maxDim / h);
+          w = Math.max(1, Math.round(w * scale));
+          h = Math.max(1, Math.round(h * scale));
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      } catch {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+let lastGhError = '';
+
 async function fetchJsonFromGitHub(filePath) {
+  lastGhError = '';
   if (!ghConfig.repo || !filePath) return null;
   const token = cleanGhToken(ghConfig.token);
   if (token) {
     const url = `https://api.github.com/repos/${ghConfig.repo}/contents/${filePath}?ref=${encodeURIComponent(ghConfig.branch)}`;
+    // Accept raw+json suporta arquivos > 1 MB (sem o limite de base64 inline da Contents API)
     const res = await fetch(url, {
       headers: {
         Authorization: `Bearer ${token}`,
-        Accept: 'application/vnd.github+json',
+        Accept: 'application/vnd.github.raw+json',
         'X-GitHub-Api-Version': '2022-11-28'
       },
       cache: 'no-store'
     });
-    if (!res.ok) return null;
-    const json = await res.json();
-    return JSON.parse(base64ToUtf8(json.content));
+    if (!res.ok) {
+      if (res.status === 401) lastGhError = 'Token GitHub inválido ou expirado (401)';
+      else if (res.status === 403) lastGhError = 'Sem permissão no repositório (403)';
+      else if (res.status === 404) lastGhError = 'Arquivo não encontrado (404)';
+      else lastGhError = 'HTTP ' + res.status;
+      return null;
+    }
+    return await res.json();
   }
   const rawUrl = `https://raw.githubusercontent.com/${ghConfig.repo}/${ghConfig.branch}/${filePath}?t=${Date.now()}`;
   const res = await fetch(rawUrl, { cache: 'no-store' });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    lastGhError = 'HTTP ' + res.status;
+    return null;
+  }
   return await res.json();
 }
 
@@ -2059,9 +2108,9 @@ async function pullFromGitHub(silent = false) {
     if (!data && targetPath !== 'data/params.json') {
       data = await fetchJsonFromGitHub('data/params.json');
     }
-    if (!data) throw new Error('Arquivo ainda não encontrado no repositório');
+    if (!data) throw new Error(lastGhError || 'Arquivo ainda não encontrado no repositório');
     state = mergeState(data);
-    localStorage.setItem(getActiveCacheKey(), JSON.stringify(state));
+    safeSaveLocalCache(getActiveCacheKey(), state);
     setSyncStatus(ghConfig.token ? 'online' : 'offline', ghConfig.token ? 'Nuvem GitHub ✓' : 'Só neste aparelho');
     if (!silent) showToast('Dados baixados do repositório GitHub!');
     return true;
@@ -2099,7 +2148,7 @@ async function fetchStateFromServer(silent = false) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     serverAvailable = true;
     state = mergeState(await res.json());
-    localStorage.setItem(getActiveCacheKey(), JSON.stringify(state));
+    safeSaveLocalCache(getActiveCacheKey(), state);
     setSyncStatus('online', 'Sincronizado');
     if (!silent) showToast('Parâmetros sincronizados com o servidor!');
     return true;
@@ -2118,7 +2167,7 @@ async function fetchStateFromServer(silent = false) {
 }
 
 function saveState() {
-  localStorage.setItem(getActiveCacheKey(), JSON.stringify(state));
+  safeSaveLocalCache(getActiveCacheKey(), state);
   refreshRawParamsEditor();
   clearTimeout(saveDebounceTimer);
   setSyncStatus('saving', 'Salvando...');
@@ -2308,7 +2357,7 @@ async function handleSlicerFile(file) {
       calcMaterials = result.materials.map(m => ({ spoolId: sp.id, label: m.label, pricePerKg: sp.pricePerKg, weightGrams: m.weightGrams, purgeGrams: m.purgeGrams || 0 }));
       renderMaterialsRows();
     }
-    currentThumbDataUrl = result.thumbDataUrl || '';
+    currentThumbDataUrl = result.thumbDataUrl ? await compressImageDataUrl(result.thumbDataUrl, 540, 0.78) : '';
     if (currentThumbDataUrl && !currentProductPhotoDataUrl) {
       currentProductPhotoDataUrl = currentThumbDataUrl;
     }
@@ -3293,11 +3342,18 @@ async function checkPhonePairingHash() {
     if (data.s) saveAuthSession(data.s);
     // Remove o hash da barra de endereços imediatamente por segurança
     history.replaceState(null, '', location.pathname + location.search);
-    await pullFromGitHub(true);
-    showToast(authSession?.username ? `Celular conectado à conta @${authSession.username}!` : 'Sincronização conectada no celular!');
-    return true;
+    updateAccountUI();
+    const ok = await pullFromGitHub(true);
+    if (ok) {
+      showToast(authSession?.username ? `Conectado à conta @${authSession.username} (Nuvem GitHub ✓)` : 'Sincronização conectada!');
+    } else {
+      setSyncStatus('offline', 'Erro Token/Rede');
+      showToast('Erro ao sincronizar: ' + (lastGhError || 'verifique o token GitHub'));
+    }
+    return ok;
   } catch (e) {
     console.error('Erro ao parear:', e);
+    showToast('Link de pareamento inválido.');
     return false;
   }
 }
@@ -3308,10 +3364,22 @@ async function handleLogout() {
   }
   saveAuthSession(null);
   state = loadLocalCache();
-  await checkPhonePairingHash();
-  await fetchStateFromServer(true);
+  const pairedOk = await checkPhonePairingHash();
+  if (!pairedOk) {
+    await fetchStateFromServer(true);
+  }
   hydrateAllUI();
+  updateAccountUI();
   isHydratingInitial = false;
+
+  window.addEventListener('hashchange', async () => {
+    if (location.hash.startsWith('#conectar=')) {
+      if (await checkPhonePairingHash()) {
+        hydrateAllUI();
+        updateAccountUI();
+      }
+    }
+  });
 
   // Re-sincronizar automaticamente ao voltar para a aba/app no celular ou PC
   document.addEventListener('visibilitychange', async () => {
@@ -3344,10 +3412,22 @@ async function init() {
     document.getElementById('btn-install-pwa').style.display = 'none';
   });
 
-  await checkPhonePairingHash();
-  await fetchStateFromServer(true);
+  const pairedOk = await checkPhonePairingHash();
+  if (!pairedOk) {
+    await fetchStateFromServer(true);
+  }
   hydrateAllUI();
+  updateAccountUI();
   isHydratingInitial = false;
+
+  window.addEventListener('hashchange', async () => {
+    if (location.hash.startsWith('#conectar=')) {
+      if (await checkPhonePairingHash()) {
+        hydrateAllUI();
+        updateAccountUI();
+      }
+    }
+  });
 
   // Re-sincronizar automaticamente ao voltar para a aba/app no celular ou PC
   document.addEventListener('visibilitychange', async () => {
@@ -3492,7 +3572,11 @@ async function init() {
   document.getElementById('pdf-product-photo-input').addEventListener('change', e => {
     const f = e.target.files[0]; if (!f) return;
     const fr = new FileReader();
-    fr.onload = () => { currentProductPhotoDataUrl = fr.result; updatePdfPhotoPreview(); showToast('Foto do produto adicionada ao PDF!'); };
+    fr.onload = async () => {
+      currentProductPhotoDataUrl = await compressImageDataUrl(fr.result, 640, 0.78);
+      updatePdfPhotoPreview();
+      showToast('Foto do produto otimizada e adicionada ao PDF!');
+    };
     fr.readAsDataURL(f);
   });
   document.getElementById('btn-use-3mf-thumb').addEventListener('click', () => {
@@ -3508,8 +3592,8 @@ async function init() {
   document.getElementById('pdf-studio-logo-input').addEventListener('change', e => {
     const f = e.target.files[0]; if (!f) return;
     const fr = new FileReader();
-    fr.onload = () => {
-      state.settings.logoDataUrl = fr.result;
+    fr.onload = async () => {
+      state.settings.logoDataUrl = await compressImageDataUrl(fr.result, 480, 0.85);
       saveState();
       document.getElementById('pdf-logo-status').textContent = 'Logo do estúdio atualizada ✓';
       showToast('Logo do estúdio salva!');
@@ -3610,7 +3694,13 @@ async function init() {
   // Configurações: Dados da Loja
   document.getElementById('set-logo-file').addEventListener('change', e => {
     const f = e.target.files[0]; if (!f) return;
-    const fr = new FileReader(); fr.onload = () => { state.settings.logoDataUrl = fr.result; saveState(); showToast('Logo salva!'); }; fr.readAsDataURL(f);
+    const fr = new FileReader();
+    fr.onload = async () => {
+      state.settings.logoDataUrl = await compressImageDataUrl(fr.result, 480, 0.85);
+      saveState();
+      showToast('Logo salva!');
+    };
+    fr.readAsDataURL(f);
   });
   document.getElementById('btn-save-settings').addEventListener('click', () => {
     state.settings.brand = document.getElementById('set-brand').value.trim() || 'Meu Estúdio 3D';
